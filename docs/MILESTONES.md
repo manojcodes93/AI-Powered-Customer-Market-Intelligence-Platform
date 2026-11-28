@@ -2,7 +2,7 @@
 
 This document expands the milestone list in `AGENTS.md`. Milestones are implemented sequentially. Do not begin a later milestone until the current one is approved as complete.
 
-Current checkpoint: Milestone 4 — Domain adapter interface and rule-based task recommender.
+Current checkpoint: Milestone 5 — E-commerce adapter and Olist dataset acquisition.
 
 ## Milestones
 

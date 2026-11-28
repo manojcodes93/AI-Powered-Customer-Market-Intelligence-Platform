@@ -19,46 +19,49 @@ The recommender must remain rule-based. It must not behave as an AutoML system o
 
 ## E-commerce adapter
 
-Status: detailed implementation in Milestone 5; model tasks in Milestones 9–12.
+Status: implemented in Milestone 5; model tasks are implemented in Milestones 9–12.
 
 ### Expected data contract
 
-Primary files from the approved Olist source:
+Downloaded files in `data/raw/olist/` with observed row counts:
 
-- customers: customer identity and location.
-- orders: order identity, status, and timestamps.
-- order items: product, seller, price, and freight.
-- payments: payment type, installments, and value.
-- reviews: review score and comment text.
-- products: product category and attributes.
-- sellers: seller identity and location.
-- category translation: Portuguese to English category labels.
+| File | Rows | Key columns |
+|---|---:|---|
+| `olist_customers_dataset.csv` | 99,441 | `customer_id`, `customer_unique_id`, `customer_zip_code_prefix`, `customer_city`, `customer_state` |
+| `olist_orders_dataset.csv` | 99,441 | `order_id`, `customer_id`, `order_status`, `order_purchase_timestamp`, delivery timestamps |
+| `olist_order_items_dataset.csv` | 112,650 | `order_id`, `order_item_id`, `product_id`, `seller_id`, `price`, `freight_value` |
+| `olist_order_payments_dataset.csv` | 103,886 | `order_id`, `payment_sequential`, `payment_type`, `payment_installments`, `payment_value` |
+| `olist_order_reviews_dataset.csv` | 99,224 | `review_id`, `order_id`, `review_score`, `review_comment_title`, `review_comment_message`, review timestamps |
+| `olist_products_dataset.csv` | 32,951 | `product_id`, `product_category_name`, product dimensions |
+| `olist_sellers_dataset.csv` | 3,095 | `seller_id`, `seller_zip_code_prefix`, `seller_city`, `seller_state` |
+| `product_category_name_translation.csv` | 71 | `product_category_name`, `product_category_name_english` |
 
-`olist_geolocation_dataset.csv` is deferred and not part of the initial contract.
+`olist_geolocation_dataset.csv` is deferred and not part of the initial contract. The generic `merge_profiles` helper combines per-table profiles into one union profile for multi-table rule evaluation.
 
 ### Task recommendations
 
-- Customer segmentation when entity id, timestamps, and monetary values are present.
-- Churn prediction when customer identity and order history are present.
-- Sales forecasting when a time series of orders or revenue can be aggregated.
-- Review sentiment/NLP when review text and rating are present.
+- Segmentation when `customer_unique_id`, `order_id`, `order_purchase_timestamp`, and `price` are present.
+- Churn when `customer_unique_id`, `order_id`, `order_purchase_timestamp`, and `order_status` are present.
+- Forecasting when `order_id`, `order_purchase_timestamp`, and `price` are present.
+- Review sentiment when `review_comment_message` and `review_score` are present.
 
 ### Feature definitions
 
-- RFM-style recency, frequency, and monetary features.
-- Customer history aggregates before a cutoff.
-- Time-aggregated sales features using lag-based inputs.
-- Review text preprocessing using TF-IDF with a classical classifier.
+- `recency_days`, `frequency_orders`, and `monetary_value` for segmentation.
+- `churn_label` from 180-day inactivity windows, excluding `canceled` and `unavailable` orders.
+- `daily_revenue` from dated order values.
+- `review_text_tfidf` from review text with a classical classifier.
 
 ### Evaluation rules
 
-- Churn uses time-based windows, not random splits.
-- Forecasting uses chronological validation, never random splits.
-- NLP reports classification metrics and limitations.
+- Segmentation is unsupervised and reports silhouette plus cluster sizes.
+- Churn uses 180-day windows and time-based validation with ROC-AUC, PR-AUC, precision, and recall.
+- Forecasting uses chronological validation with MAE, RMSE, and MAPE.
+- Review sentiment reports F1, precision, recall, and accuracy.
 
 ### Execution boundary
 
-Olist is the active execution domain for the MVP. Only approved pipeline specs may run. Generated data and artifacts remain local-only.
+Olist is the active execution domain for the MVP. Geolocation is deferred. Only approved pipeline specs may run. No fake data may be generated. Generated data and artifacts remain local-only.
 
 ## Banking adapter
 

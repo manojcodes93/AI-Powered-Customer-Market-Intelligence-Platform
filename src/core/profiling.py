@@ -1,3 +1,4 @@
+from collections.abc import Sequence
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from typing import Any
@@ -89,5 +90,27 @@ def profile_dataframe(
         name=name,
         row_count=row_count,
         column_count=len(frame.columns),
+        columns=columns,
+    )
+
+
+def merge_profiles(
+    profiles: Sequence[DatasetProfile],
+    *,
+    name: str = "dataset_collection",
+) -> DatasetProfile:
+    """Combine column profiles from several tables into one union profile."""
+    merged: dict[str, ColumnProfile] = {}
+    for profile in profiles:
+        for column in profile.columns:
+            current = merged.get(column.name)
+            if current is None or column.unique_count > current.unique_count:
+                merged[column.name] = column
+
+    columns = [merged[column_name] for column_name in sorted(merged)]
+    return DatasetProfile(
+        name=name,
+        row_count=sum(profile.row_count for profile in profiles),
+        column_count=len(columns),
         columns=columns,
     )
