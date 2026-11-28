@@ -1,8 +1,9 @@
 # MarketMind Milestone Plan
 
-This document expands the milestone list in `AGENTS.md`. Milestones are implemented sequentially. Do not begin a later milestone until the current one is approved as complete.
+This document expands the milestone list in `AGENTS.md`. Sequential progress through approved milestones is pre-authorized; major checkpoints govern reporting and Git pushes.
 
-Current checkpoint: Milestone 6 — Exploratory Data Analysis and reusable reports.
+Current checkpoint: Milestone 9 — Customer segmentation.
+Last pushed checkpoint: Milestone 6 — Exploratory Data Analysis and reusable reports (`ed38406`).
 
 ## Milestones
 

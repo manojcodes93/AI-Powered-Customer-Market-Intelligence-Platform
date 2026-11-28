@@ -19,7 +19,7 @@ The recommender must remain rule-based. It must not behave as an AutoML system o
 
 ## E-commerce adapter
 
-Status: implemented in Milestone 5; model tasks are implemented in Milestones 9–12.
+Status: implemented in Milestone 5; cleaning rules added in Milestone 7; model tasks are implemented in Milestones 9–12.
 
 ### Expected data contract
 
@@ -38,6 +38,18 @@ Downloaded files in `data/raw/olist/` with observed row counts:
 
 `olist_geolocation_dataset.csv` is deferred and not part of the initial contract. The generic `merge_profiles` helper combines per-table profiles into one union profile for multi-table rule evaluation.
 
+### Cleaning rules
+
+Implemented in `src/domains/ecommerce/cleaning.py` using generic operations from `src/data/cleaner.py`.
+
+- Orders parse all known timestamp fields and require `order_id` plus a valid `order_purchase_timestamp`.
+- Canceled and unavailable orders are retained because they are required by the approved churn label definition.
+- `is_valid_purchase` flags orders whose status is present and not `canceled` or `unavailable`; status comparison is case-insensitive and whitespace-tolerant.
+- Order items coerce `price` and `freight_value` to numeric values and require `order_id`, `product_id`, and a valid `price`.
+- Payments coerce `payment_value` to numeric and require `order_id`.
+- Reviews parse review timestamps and require `review_id`.
+- All other tables use generic cleaning only.
+
 ### Task recommendations
 
 - Segmentation when `customer_unique_id`, `order_id`, `order_purchase_timestamp`, and `price` are present.
@@ -47,10 +59,13 @@ Downloaded files in `data/raw/olist/` with observed row counts:
 
 ### Feature definitions
 
-- `recency_days`, `frequency_orders`, and `monetary_value` for segmentation.
-- `churn_label` from 180-day inactivity windows, excluding `canceled` and `unavailable` orders.
-- `daily_revenue` from dated order values.
+- `recency_days`, `frequency_orders`, `monetary_value`, and `average_order_value` for segmentation, computed from valid orders only.
+- `churn_label` from a 180-day observation window ending at a snapshot and a fully observable 180-day prediction window; canceled and unavailable orders are excluded; features use only observation-window activity.
+- `daily_revenue` from dated valid order item prices, with missing dates filled as zero.
+- Past-only `lag_1`, `lag_7`, rolling means, and calendar fields for forecasting.
 - `review_text_tfidf` from review text with a classical classifier.
+
+Feature primitives are generic in `src/features/builders.py`; Olist meanings, windows, and defaults live in `src/domains/ecommerce/features.py`.
 
 ### Evaluation rules
 
