@@ -2,7 +2,7 @@
 
 Domain adapters are the only place where domain-specific column names and business rules belong. Generic modules in `src/core/` and `src/data/` must operate on profiles, tables, and pipeline specifications without knowing whether the data is e-commerce or banking.
 
-This document is the contract reference. Detailed adapter implementation is completed in later milestones.
+This document is the contract reference. The common interface is implemented in `src/domains/base.py`; registries, the rule-based recommender, and the approval-gated pipeline runner are implemented in `src/core/`. Detailed domain implementations are completed in later milestones.
 
 ## Common adapter contract
 
