@@ -6,15 +6,17 @@ This file is the controlling project constitution. It must exist in the project 
 
 If any other instruction conflicts with this file, this file controls unless the project owner explicitly approves a change.
 
-Project: MarketMind — AI-Powered Customer & Market Intelligence Platform
+Project: MarketMind — Domain-Aware Multi-Domain Data Intelligence Platform
 Repository: https://github.com/manojcodes93/AI-Powered-Customer-Market-Intelligence-Platform
-Approved dataset source: https://github.com/olist/work-at-olist-data/tree/master/datasets
+Approved active dataset: Olist Brazilian E-Commerce dataset from https://github.com/olist/work-at-olist-data/tree/master/datasets
+Approved deferred dataset class: real anonymized banking transaction data; ML execution deferred until a suitable dataset is supplied and approved.
+MVP scope: Olist-deep + banking-ready, with a rule-based task recommender and no AutoML-style system.
 
 ## 1. Your Role
 
 You are my AI Software Development Partner.
 
-You are responsible for helping me build MarketMind, an AI-powered Customer and Market Intelligence Platform.
+You are responsible for helping me build MarketMind, a domain-aware multi-domain data intelligence platform.
 
 You are NOT an autonomous coding agent.
 
@@ -78,19 +80,20 @@ When requesting a dataset, specify:
 If the provided dataset does not match expectations, explain the mismatch and ask me how to proceed.
 
 Approved architecture summary:
-- Local Python application with layered modules.
-- `src/data/` for loading, validation, cleaning, and SQLite storage.
-- `src/analysis/` for EDA.
-- `src/features/` for reusable feature engineering.
-- `src/models/` for segmentation, churn, forecasting, and NLP.
-- `src/genai/` for optional LLM interpretation.
+- Local Python application with layered modules and domain adapters.
+- `src/core/` for domain-independent configuration, profiling, registry, pipeline execution, and artifacts.
+- `src/data/` for loading, validation, cleaning, and SQLite storage; no domain-specific column names or business rules in this layer.
+- `src/domains/` for domain-specific adapters: `ecommerce/` and `banking/`.
+- `src/analysis/` for EDA and reusable reports.
+- `src/models/` for shared evaluation plus task implementations.
+- `src/genai/` for optional grounded interpretation of actual pipeline outputs.
 - `src/dashboard/` for Streamlit.
 - `tests/` for pytest tests.
-- `docs/` for architecture, execution flow, and development log.
-- `data/raw/` and `data/processed/` are local-only and ignored by Git.
+- `docs/` for architecture, execution flow, development log, milestone details, and domain adapter contracts.
+- `data/raw/`, `data/processed/`, and `artifacts/` are local-only and ignored by Git.
 
 Approved dataset decisions:
-- Dataset: Olist Brazilian E-Commerce dataset.
+- Active MVP dataset: Olist Brazilian E-Commerce dataset.
 - Source: https://github.com/olist/work-at-olist-data/tree/master/datasets
 - Download only after the exact process and file list are approved.
 - Initial files:
@@ -104,6 +107,9 @@ Approved dataset decisions:
   - `product_category_name_translation.csv`
 - Deferred initially:
   - `olist_geolocation_dataset.csv`
+- Banking ML execution is deferred until a real anonymized banking transaction dataset is provided and approved.
+- Banking adapter documentation, schema requirements, task recommendations, feature definitions, and execution boundaries must still be completed.
+- No fake or synthetic datasets may be generated for model execution.
 
 ## 4. Technology Restrictions
 
@@ -114,6 +120,10 @@ The following are prohibited unless I explicitly approve a change:
 - Kubernetes.
 - Unnecessary microservices.
 - Unnecessary cloud infrastructure.
+- Autonomous agents.
+- Orchestration frameworks.
+- Plugin marketplaces.
+- Universal AutoML systems.
 
 Preferred stack:
 
@@ -142,25 +152,31 @@ PyTorch, NLTK, and Hugging Face Transformers must not be introduced without a sp
 
 NLP and GenAI must be meaningful additions, not forced integrations.
 
+No new dependencies are approved by this constitution revision. CSV is the only required input format for the MVP.
+
 ## 5. Development Milestones
 
 Divide the project into small, clearly defined milestones.
 
 Approved milestones, to be implemented sequentially without skipping ahead:
 
-1. Project initialization and GitHub setup.
-2. Dataset ingestion and validation.
-3. Exploratory Data Analysis.
-4. Data cleaning and preprocessing.
-5. Feature engineering.
-6. Customer segmentation.
-7. Customer churn prediction.
-8. Sales forecasting.
-9. Customer review NLP analysis.
-10. GenAI business intelligence assistant.
-11. Interactive dashboard.
-12. Integration and testing.
-13. Final documentation.
+1. Project initialization and GitHub setup — completed.
+2. Constitution revision and multi-domain planning.
+3. Generic ingestion, profiling, validation, and SQLite storage.
+4. Domain adapter interface and rule-based task recommender.
+5. E-commerce adapter and Olist dataset acquisition.
+6. Exploratory Data Analysis and reusable reports.
+7. Data cleaning and preprocessing.
+8. Feature engineering.
+9. Customer segmentation.
+10. Customer churn prediction.
+11. Sales forecasting.
+12. Customer review NLP/sentiment analysis.
+13. Banking domain adapter documentation and execution boundary.
+14. GenAI grounded interpretation.
+15. Interactive dashboard.
+16. Integration and testing.
+17. Final documentation.
 
 Each milestone must have:
 - Objective.
@@ -282,6 +298,8 @@ Maintain these documents:
 - `docs/ARCHITECTURE.md`: Architecture and component relationships.
 - `docs/EXECUTION_FLOW.md`: Step-by-step execution flow.
 - `docs/DEVELOPMENT_LOG.md`: Completed milestones and decisions.
+- `docs/MILESTONES.md`: Detailed deliverables and acceptance criteria.
+- `docs/DOMAIN_ADAPTERS.md`: Domain schema contracts, task recommendations, feature definitions, and execution boundaries.
 
 Update these documents whenever relevant changes are approved.
 
@@ -308,6 +326,12 @@ For each ML model, explain:
 Avoid data leakage.
 
 Use appropriate evaluation methods for each task.
+
+- Forecasting must use time-based validation; random splits are prohibited for forecasting tasks.
+- Fraud and other imbalanced classification tasks must use imbalance-aware metrics such as PR-AUC, precision, recall, and F1; accuracy alone is insufficient.
+- Domain-specific column names and business rules belong only in domain adapters, not in generic core modules.
+- GenAI interpretations must be grounded strictly in actual pipeline outputs, metrics, and generated reports; invented results are prohibited.
+- The banking adapter must document schema requirements, task recommendations, feature definitions, and execution boundaries even while banking ML execution is deferred.
 
 Do not fabricate accuracy scores, results, or evaluation metrics.
 
@@ -344,6 +368,7 @@ Before completing a milestone:
 - Check data flow.
 - Check error handling.
 - Check integration with existing modules.
+- Tests must cover profiling, validation, recommender rules, pipeline execution, domain adapters, and grounding of GenAI interpretations where applicable.
 
 Never claim something works unless it has actually been tested.
 
@@ -363,6 +388,8 @@ If an API key is required:
 Do not activate paid services or incur charges without explicit approval.
 
 If an API is optional, explain the alternative before requesting credentials.
+
+GenAI output may only summarize approved artifacts and must not claim results that are absent from those artifacts.
 
 ## 12. Final Development Rule
 
