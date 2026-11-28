@@ -16,6 +16,12 @@ The application follows this sequence:
 12. **Interpret results** only from generated metrics and artifacts through `src/genai/`.
 13. **Display results** through `src/dashboard/app.py`.
 
+## End-to-end entry points
+
+- Full local workflow: `python -c "from src.core.application import run_full_workflow; run_full_workflow()"` loads eight Olist CSV files from `data/raw/olist/` and writes metrics, predictions, reports, and interpretations under `artifacts/`.
+- Dashboard: `streamlit run src/dashboard/app.py` uploads CSV files, profiles them, displays recommendations, requires explicit approval before execution, and shows only generated metrics, result tables, and saved artifacts.
+- Tests: `python -m pytest -q` runs the full suite, including end-to-end integration coverage.
+
 ## Critical Boundaries
 
 - Forecasting uses time-based validation only.

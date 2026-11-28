@@ -1,0 +1,92 @@
+import pandas as pd
+import pytest
+
+from src.dashboard.workflow import (
+    build_approved_spec,
+    clean_uploaded_tables,
+    profile_uploaded_tables,
+    recommend_tasks,
+    run_selected_task,
+)
+
+
+def upload_frames():
+    return {
+        "olist_customers_dataset.csv": pd.DataFrame(
+            {"customer_id": ["c1", "c2"], "customer_unique_id": ["u1", "u2"]}
+        ),
+        "olist_orders_dataset.csv": pd.DataFrame(
+            {
+                "order_id": ["o1", "o2"],
+                "customer_id": ["c1", "c2"],
+                "order_status": ["delivered", "canceled"],
+                "order_purchase_timestamp": ["2024-01-01", "2024-01-02"],
+            }
+        ),
+        "olist_order_items_dataset.csv": pd.DataFrame(
+            {"order_id": ["o1", "o2"], "price": [10.0, 20.0]}
+        ),
+        "olist_order_reviews_dataset.csv": pd.DataFrame(
+            {
+                "review_id": [f"r{index}" for index in range(12)],
+                "review_score": [5, 5, 4, 5, 4, 5, 1, 2, 1, 2, 1, 2],
+                "review_comment_message": [
+                    "produto excelente",
+                    "muito bom",
+                    "chegou rapido e bom",
+                    "otima qualidade",
+                    "estou satisfeito",
+                    "produto perfeito",
+                    "produto ruim",
+                    "entrega atrasada",
+                    "chegou quebrado",
+                    "pessima qualidade",
+                    "nao recomendo",
+                    "valor alto",
+                ],
+            }
+        ),
+    }
+
+
+def test_profile_and_recommend_tasks_from_uploaded_frames():
+    profile = profile_uploaded_tables(upload_frames())
+
+    names = {column.name for column in profile.columns}
+    assert "order_id" in names
+    assert "review_score" in names
+
+    candidates = recommend_tasks(profile)
+    candidate_names = [candidate.name for candidate in candidates]
+
+    assert "churn" in candidate_names
+    assert "review_sentiment" in candidate_names
+
+
+def test_build_approved_spec_is_executable_shape():
+    profile = profile_uploaded_tables(upload_frames())
+    candidate = recommend_tasks(profile)[0]
+
+    spec = build_approved_spec(candidate)
+
+    assert spec.approved is True
+    assert spec.task == candidate.name
+    assert spec.steps == ("profile", "eda_report", "clean")
+
+
+def test_clean_uploaded_tables_adds_valid_purchase_flag():
+    cleaned = clean_uploaded_tables(upload_frames())
+
+    assert "is_valid_purchase" in cleaned["olist_orders_dataset"].columns
+
+
+def test_run_selected_task_review_sentiment():
+    result = run_selected_task("review_sentiment", upload_frames())
+
+    assert "F1" in result["metrics"]
+    assert "predictions" in result["tables"]
+
+
+def test_run_selected_task_rejects_unknown_task():
+    with pytest.raises(ValueError, match="Unknown task"):
+        run_selected_task("unknown", upload_frames())

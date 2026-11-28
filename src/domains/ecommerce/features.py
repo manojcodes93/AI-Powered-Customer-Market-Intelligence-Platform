@@ -1,3 +1,4 @@
+from collections.abc import Sequence
 from datetime import timedelta
 
 import pandas as pd
@@ -18,6 +19,14 @@ from src.features.builders import (
     group_recency_days,
     lag_features,
 )
+
+SEGMENTATION_FEATURE_COLUMNS = (
+    "recency_days",
+    "frequency_orders",
+    "monetary_value",
+    "average_order_value",
+)
+CHURN_FEATURE_COLUMNS = SEGMENTATION_FEATURE_COLUMNS + ("tenure_days",)
 
 
 def _valid_orders(orders: pd.DataFrame) -> pd.DataFrame:
@@ -168,6 +177,58 @@ def build_churn_dataset(
     features["snapshot_date"] = snapshot
     features["prediction_window_end"] = prediction_end
     return features.reset_index(drop=True)
+
+
+def build_churn_panel(
+    orders: pd.DataFrame,
+    customers: pd.DataFrame,
+    *,
+    items: pd.DataFrame | None = None,
+    snapshot_dates: Sequence[pd.Timestamp] | None = None,
+    n_snapshots: int = 3,
+    spacing_days: int = 90,
+) -> pd.DataFrame:
+    """Build several churn snapshots for time-based validation."""
+    timestamp_column = "order_purchase_timestamp"
+    prepared = ensure_datetime_columns(orders, (timestamp_column,))
+    mapping = customers[["customer_id", "customer_unique_id"]].drop_duplicates("customer_id")
+    prepared = prepared.merge(mapping, on="customer_id", how="left")
+    prepared = _valid_orders(prepared.dropna(subset=["customer_unique_id"]))
+
+    dataset_end = pd.Timestamp(prepared[timestamp_column].max())
+    dataset_start = pd.Timestamp(prepared[timestamp_column].min())
+    if pd.isna(dataset_end) or pd.isna(dataset_start):
+        return pd.DataFrame(columns=["customer_unique_id", "churn_label"])
+
+    if snapshot_dates is None:
+        latest_snapshot = dataset_end - timedelta(days=PREDICTION_DAYS)
+        candidates = [
+            latest_snapshot - timedelta(days=spacing_days * offset)
+            for offset in range(n_snapshots)
+        ]
+        candidates = [
+            snapshot
+            for snapshot in candidates
+            if snapshot >= dataset_start + timedelta(days=OBSERVATION_DAYS)
+        ]
+        snapshots = sorted(candidates)
+    else:
+        snapshots = sorted(pd.Timestamp(snapshot) for snapshot in snapshot_dates)
+
+    frames = []
+    for snapshot in snapshots:
+        dataset = build_churn_dataset(
+            orders,
+            customers,
+            items=items,
+            snapshot_date=snapshot,
+        )
+        if not dataset.empty:
+            frames.append(dataset)
+
+    if not frames:
+        return pd.DataFrame(columns=["customer_unique_id", "churn_label"])
+    return pd.concat(frames, ignore_index=True)
 
 
 def build_daily_revenue(

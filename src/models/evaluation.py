@@ -1,0 +1,79 @@
+from collections.abc import Sequence
+
+import numpy as np
+import pandas as pd
+from sklearn.metrics import (
+    accuracy_score,
+    average_precision_score,
+    f1_score,
+    mean_absolute_error,
+    precision_score,
+    recall_score,
+    roc_auc_score,
+)
+
+
+def classification_metrics(
+    y_true: Sequence[object],
+    y_pred: Sequence[object],
+    y_score: Sequence[float],
+) -> dict[str, float | None]:
+    """Compute imbalance-aware classification metrics."""
+    actual = np.asarray(y_true)
+    predicted = np.asarray(y_pred)
+    scores = np.asarray(y_score, dtype=float)
+
+    metrics: dict[str, float | None] = {
+        "accuracy": float(accuracy_score(actual, predicted)),
+        "precision": float(precision_score(actual, predicted, zero_division=0)),
+        "recall": float(recall_score(actual, predicted, zero_division=0)),
+        "F1": float(f1_score(actual, predicted, zero_division=0)),
+        "ROC-AUC": None,
+        "PR-AUC": None,
+    }
+    if len(np.unique(actual)) > 1:
+        metrics["ROC-AUC"] = float(roc_auc_score(actual, scores))
+        metrics["PR-AUC"] = float(average_precision_score(actual, scores))
+    return metrics
+
+
+def regression_metrics(
+    y_true: Sequence[float],
+    y_pred: Sequence[float],
+) -> dict[str, float | None]:
+    """Compute MAE, RMSE, and MAPE with safe zero handling."""
+    actual = np.asarray(y_true, dtype=float)
+    predicted = np.asarray(y_pred, dtype=float)
+    errors = actual - predicted
+
+    non_zero = actual != 0
+    if non_zero.any():
+        mape: float | None = float(
+            np.mean(np.abs(errors[non_zero] / actual[non_zero])) * 100
+        )
+    elif np.allclose(predicted, 0):
+        mape = 0.0
+    else:
+        mape = None
+
+    return {
+        "MAE": float(mean_absolute_error(actual, predicted)),
+        "RMSE": float(np.sqrt(np.mean(errors**2))),
+        "MAPE": mape,
+    }
+
+
+def time_split(
+    frame: pd.DataFrame,
+    *,
+    column: str,
+    train_fraction: float = 0.8,
+) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Split rows chronologically using a time column."""
+    if not 0 < train_fraction < 1:
+        raise ValueError("train_fraction must be between 0 and 1.")
+    ordered = frame.sort_values(column).reset_index(drop=True)
+    split_index = int(len(ordered) * train_fraction)
+    if split_index == 0 or split_index == len(ordered):
+        raise ValueError("Not enough rows for a chronological split.")
+    return ordered.iloc[:split_index].copy(), ordered.iloc[split_index:].copy()

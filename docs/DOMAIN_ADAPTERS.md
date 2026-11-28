@@ -74,13 +74,21 @@ Feature primitives are generic in `src/features/builders.py`; Olist meanings, wi
 - Forecasting uses chronological validation with MAE, RMSE, and MAPE.
 - Review sentiment reports F1, precision, recall, and accuracy.
 
+Implemented model modules:
+- `src/models/segmentation.py`: KMeans on standardized RFM features.
+- `src/models/churn.py`: class-weighted logistic regression with snapshot-based time validation.
+- `src/models/forecasting.py`: Ridge with lag-1 persistence baseline and chronological validation.
+- `src/models/nlp.py`: TF-IDF plus logistic regression on rating-derived sentiment labels.
+
 ### Execution boundary
 
 Olist is the active execution domain for the MVP. Geolocation is deferred. Only approved pipeline specs may run. No fake data may be generated. Generated data and artifacts remain local-only.
 
 ## Banking adapter
 
-Status: contract and documentation in Milestone 13. ML execution is deferred.
+Status: contract, documentation, and adapter implemented in Milestone 13. ML execution remains deferred.
+
+Canonical implementation: `src/domains/banking/adapter.py`. Supported aliases include `account_id`/`customer_id` for entity, `transaction_timestamp`/`transaction_date` for time, `transaction_amount` for amount, and `is_fraud` for labels. Every recommended task carries `execution_allowed=False`.
 
 ### Schema requirements
 

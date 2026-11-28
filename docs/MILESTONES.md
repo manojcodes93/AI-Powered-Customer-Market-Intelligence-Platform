@@ -2,8 +2,8 @@
 
 This document expands the milestone list in `AGENTS.md`. Sequential progress through approved milestones is pre-authorized; major checkpoints govern reporting and Git pushes.
 
-Current checkpoint: Milestone 9 — Customer segmentation.
-Last pushed checkpoint: Milestone 6 — Exploratory Data Analysis and reusable reports (`ed38406`).
+Current checkpoint: Milestone 17 — Final documentation; implementation complete and awaiting checkpoint confirmation.
+Last pushed checkpoint: Milestones 7–8 — reproducible cleaning and leakage-safe feature engineering (`41c53f6`).
 
 ## Milestones
 
@@ -33,3 +33,18 @@ Last pushed checkpoint: Milestone 6 — Exploratory Data Analysis and reusable r
 - Banking ML execution remains deferred until a real anonymized dataset is supplied and approved.
 - No fake or synthetic datasets will be generated for model execution.
 - Raw and processed datasets remain local-only and Git-ignored.
+
+## Completion status
+
+Milestones 1–17 are implemented locally. The last pushed checkpoint remains `41c53f6`; Milestones 9–17 are staged for the next major checkpoint and have not been committed or pushed.
+
+Integration verification was run on the approved Olist CSV files. Full pytest result: `121 passed, 1 warning`. The warning comes from the external `anyio` pytest plugin.
+
+Actual Olist metrics from the integration run:
+
+- Segmentation: KMeans, 3 clusters, silhouette `0.7191`, cluster sizes `2922 / 89200 / 2861`.
+- Churn: ROC-AUC `0.5771`, PR-AUC `0.9900`, F1 `0.8524`, precision `0.9892`, recall `0.7488`, snapshot-based split.
+- Forecasting: model MAE `5470.36`, RMSE `6755.48`, MAPE `46.89%`; lag-1 baseline MAE `6288.12`, RMSE `8064.85`, MAPE `24.82%`; chronological split.
+- Review sentiment: F1 `0.9134`, precision `0.9422`, recall `0.8862`, ROC-AUC `0.9460`, PR-AUC `0.9660`.
+
+Forecasting limitation: MAPE is lower for the persistence baseline because low-volume or zero-revenue days amplify percentage errors; MAE and RMSE favor the Ridge model.

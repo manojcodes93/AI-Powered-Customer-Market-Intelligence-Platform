@@ -30,6 +30,10 @@ Raw CSV files are loaded and validated, then profiled. Domain adapters inspect t
 
 ## Current Implementation Status
 
-Implemented through Milestone 6: ingestion, profiling, validation, SQLite storage, adapter contract, rule-based recommender, approved pipeline runner, e-commerce adapter, Olist acquisition, and generic EDA reports.
+All approved milestones are implemented locally. The application includes ingestion, profiling, validation, SQLite storage, adapter contracts, rule-based recommendation, approved pipeline execution, Olist EDA, reproducible cleaning, leakage-aware feature engineering, four approved model tasks, banking adapter documentation, grounded interpretation, Streamlit dashboard, integration workflow, and pytest coverage.
 
-Remaining roadmap: cleaning, feature engineering, four approved model tasks, banking adapter documentation, grounded GenAI interpretation, dashboard, integration testing, and final documentation.
+`src/core/application.py` is the end-to-end orchestrator. It loads approved CSV tables, cleans them through the e-commerce adapter, profiles the cleaned tables, computes task recommendations, runs EDA and all four model tasks, saves local artifacts, and generates grounded interpretations from saved metric files.
+
+`src/core/steps.py` exposes generic `profile`, `eda_report`, and `clean` steps for approved pipeline execution. `src/dashboard/workflow.py` contains pure helpers for the Streamlit app; `src/dashboard/app.py` handles upload, profile display, recommendations, approval, preparation pipeline execution, selected task execution, and safe artifact display.
+
+Banking remains contract-only: no banking dataset was acquired or generated, and no banking ML was executed.
