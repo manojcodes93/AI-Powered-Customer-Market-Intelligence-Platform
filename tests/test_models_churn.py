@@ -59,6 +59,14 @@ def test_train_churn_model_rejects_missing_columns():
         train_churn_model(dataset, feature_columns=FEATURES)
 
 
+def test_train_churn_model_rejects_overlapping_validation_windows():
+    dataset = churn_dataset()
+    dataset["prediction_window_end"] = dataset["snapshot_date"] + pd.Timedelta(days=270)
+
+    with pytest.raises(ValueError, match="overlap"):
+        train_churn_model(dataset, feature_columns=FEATURES)
+
+
 def test_save_churn_artifacts(tmp_path):
     result = train_churn_model(churn_dataset(), feature_columns=FEATURES)
 

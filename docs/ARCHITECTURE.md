@@ -34,6 +34,6 @@ All approved milestones are implemented locally. The application includes ingest
 
 `src/core/application.py` is the end-to-end orchestrator. It loads approved CSV tables, cleans them through the e-commerce adapter, profiles the cleaned tables, computes task recommendations, runs EDA and all four model tasks, saves local artifacts, and generates grounded interpretations from saved metric files.
 
-`src/core/steps.py` exposes generic `profile`, `eda_report`, and `clean` steps for approved pipeline execution. `src/dashboard/workflow.py` contains pure helpers for the Streamlit app; `src/dashboard/app.py` handles upload, profile display, recommendations, approval, preparation pipeline execution, selected task execution, and safe artifact display.
+`src/core/steps.py` exposes generic `profile`, `eda_report`, and `clean` steps for approved pipeline execution. `src/domains/ecommerce/tasks.py` owns Olist-specific task execution, artifact persistence, and grounded interpretation for dashboard-selected tasks. `src/dashboard/workflow.py` contains thin Streamlit-facing helpers; `src/dashboard/app.py` handles upload validation, profile display, recommendations, explicit approval, preparation pipeline execution, selected task execution, and safe artifact display.
 
 Banking remains contract-only: no banking dataset was acquired or generated, and no banking ML was executed.

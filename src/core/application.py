@@ -12,7 +12,7 @@ from src.data.loader import load_csv_directory
 from src.domains.banking.adapter import BankingAdapter
 from src.domains.base import TaskCandidate
 from src.domains.ecommerce.adapter import EcommerceAdapter
-from src.domains.ecommerce.cleaning import clean_ecommerce_dataset
+from src.domains.ecommerce.tasks import clean_tables, orders_with_customer_key
 from src.domains.ecommerce.features import (
     CHURN_FEATURE_COLUMNS,
     SEGMENTATION_FEATURE_COLUMNS,
@@ -46,22 +46,6 @@ def _registry() -> AdapterRegistry:
     return registry
 
 
-def _clean_tables(frames: dict[str, pd.DataFrame]) -> dict[str, pd.DataFrame]:
-    cleaned: dict[str, pd.DataFrame] = {}
-    for name, frame in frames.items():
-        stem = Path(name).stem
-        result, _ = clean_ecommerce_dataset(stem, frame)
-        cleaned[stem] = result
-    return cleaned
-
-
-def _orders_with_customer_key(tables: dict[str, pd.DataFrame]) -> pd.DataFrame:
-    orders = tables["olist_orders_dataset"].copy()
-    customers = tables["olist_customers_dataset"]
-    mapping = customers[["customer_id", "customer_unique_id"]].drop_duplicates("customer_id")
-    return orders.merge(mapping, on="customer_id", how="left")
-
-
 def _save_eda_artifacts(
     tables: dict[str, pd.DataFrame],
     *,
@@ -84,7 +68,7 @@ def run_workflow_from_frames(
     artifact_root: Path = ARTIFACT_ROOT,
 ) -> WorkflowResult:
     """Run the approved end-to-end workflow against loaded tables."""
-    tables = _clean_tables(frames)
+    tables = clean_tables(frames)
     profiles = [
         profile_dataframe(frame, name=name) for name, frame in tables.items()
     ]
@@ -108,7 +92,7 @@ def run_workflow_from_frames(
     artifacts: dict[str, str] = _save_eda_artifacts(tables, root=artifact_root)
     metrics: dict[str, dict[str, Any]] = {}
 
-    orders = _orders_with_customer_key(tables)
+    orders = orders_with_customer_key(tables)
     items = tables["olist_order_items_dataset"]
     reviews = tables["olist_order_reviews_dataset"]
 
@@ -118,9 +102,8 @@ def run_workflow_from_frames(
         customer_column="customer_unique_id",
     )
     metrics["segmentation"] = segmentation.metrics
-    artifacts.update(
-        save_segmentation_artifacts(segmentation, root=artifact_root)
-    )
+    for key, path in save_segmentation_artifacts(segmentation, root=artifact_root).items():
+        artifacts[f"segmentation_{key}"] = path
 
     churn_dataset = build_churn_panel(
         tables["olist_orders_dataset"],
@@ -129,16 +112,19 @@ def run_workflow_from_frames(
     )
     churn = train_churn_model(churn_dataset, feature_columns=CHURN_FEATURE_COLUMNS)
     metrics["churn"] = churn.metrics
-    artifacts.update(save_churn_artifacts(churn, root=artifact_root))
+    for key, path in save_churn_artifacts(churn, root=artifact_root).items():
+        artifacts[f"churn_{key}"] = path
 
     revenue = build_daily_revenue(orders, items)
     forecast = train_forecast_model(build_forecast_features(revenue))
     metrics["forecasting"] = forecast.metrics
-    artifacts.update(save_forecast_artifacts(forecast, root=artifact_root))
+    for key, path in save_forecast_artifacts(forecast, root=artifact_root).items():
+        artifacts[f"forecasting_{key}"] = path
 
     sentiment = train_sentiment_model(reviews)
     metrics["review_sentiment"] = sentiment.metrics
-    artifacts.update(save_sentiment_artifacts(sentiment, root=artifact_root))
+    for key, path in save_sentiment_artifacts(sentiment, root=artifact_root).items():
+        artifacts[f"review_sentiment_{key}"] = path
 
     interpretations: dict[str, InterpretationResult] = {}
     for task in ("segmentation", "churn", "forecasting", "review_sentiment"):

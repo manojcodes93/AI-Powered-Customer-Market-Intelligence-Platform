@@ -59,20 +59,20 @@ Implemented in `src/domains/ecommerce/cleaning.py` using generic operations from
 
 ### Feature definitions
 
-- `recency_days`, `frequency_orders`, `monetary_value`, and `average_order_value` for segmentation, computed from valid orders only.
-- `churn_label` from a 180-day observation window ending at a snapshot and a fully observable 180-day prediction window; canceled and unavailable orders are excluded; features use only observation-window activity.
-- `daily_revenue` from dated valid order item prices, with missing dates filled as zero.
-- Past-only `lag_1`, `lag_7`, rolling means, and calendar fields for forecasting.
-- `review_text_tfidf` from review text with a classical classifier.
+- `recency_days`, `frequency_orders`, `monetary_value`, and `average_order_value` for segmentation, computed from valid orders only. `average_order_value` is customer monetary value divided by distinct valid order count.
+- `churn_label` from a 180-day observation window ending at a snapshot and a fully observable 180-day prediction window; canceled and unavailable orders are excluded; features use only observation-window activity. Panel snapshots are spaced by at least the 180-day prediction horizon.
+- `daily_revenue` from dated valid order item prices, with missing dates filled as zero; forecast metrics report zero-target rows.
+- Past-only `lag_1`, `lag_7`, rolling means, and calendar fields for forecasting. The approved one-step daily horizon is recorded as `horizon_days: 1`.
+- `review_text_tfidf` from deduplicated normalized review text with a classical classifier. Sentiment labels are rating-derived positive-review labels, not independently validated sentiment.
 
 Feature primitives are generic in `src/features/builders.py`; Olist meanings, windows, and defaults live in `src/domains/ecommerce/features.py`.
 
 ### Evaluation rules
 
 - Segmentation is unsupervised and reports silhouette plus cluster sizes.
-- Churn uses 180-day windows and time-based validation with ROC-AUC, PR-AUC, precision, and recall.
-- Forecasting uses chronological validation with MAE, RMSE, and MAPE.
-- Review sentiment reports F1, precision, recall, and accuracy.
+- Churn uses 180-day windows and non-overlapping time-based validation with ROC-AUC, PR-AUC, prevalence baseline, precision, and recall.
+- Forecasting uses date-boundary chronological one-step validation with MAE, RMSE, MAPE row accounting, and a lag-1 persistence baseline.
+- Review sentiment reports F1, precision, recall, accuracy, positive rates, and PR-AUC baseline on deduplicated text splits.
 
 Implemented model modules:
 - `src/models/segmentation.py`: KMeans on standardized RFM features.

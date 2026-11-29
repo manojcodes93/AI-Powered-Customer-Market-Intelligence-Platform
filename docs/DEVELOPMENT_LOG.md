@@ -64,7 +64,7 @@ Limitations: numeric validation cannot detect every unsupported textual claim, s
 
 ### Milestone 15 completed
 
-The interactive dashboard was implemented in `src/dashboard/`. `src/core/steps.py` registers generic `profile`, `eda_report`, and `clean` steps. `src/dashboard/workflow.py` contains pure helpers for profiling uploads, running the rule-based recommender, building approved specs, cleaning uploaded tables, and dispatching approved e-commerce tasks. `src/dashboard/app.py` handles Streamlit upload, profile display, recommendations, approval, pipeline execution, model execution, and safe artifact display. No business rules were placed in the UI module.
+The interactive dashboard was implemented in `src/dashboard/`. `src/core/steps.py` registers generic `profile`, `eda_report`, and `clean` steps. `src/dashboard/workflow.py` contains thin Streamlit-facing helpers for profiling uploads, running the rule-based recommender, building approved specs, and delegating task execution. `src/dashboard/app.py` handles Streamlit upload validation, profile display, recommendations, approval, pipeline execution, model execution, and safe artifact display. Domain execution was later moved to `src/domains/ecommerce/tasks.py` during audit remediation.
 
 Feature-column constants for the dashboard were added to `src/domains/ecommerce/features.py`.
 
@@ -72,21 +72,35 @@ Feature-column constants for the dashboard were added to `src/domains/ecommerce/
 
 Integration was added in `src/core/application.py`. `run_full_workflow()` loads the eight approved Olist CSV files, cleans them through domain rules, profiles the cleaned tables, computes recommendations, runs EDA, trains all four approved models, saves local artifacts, and generates grounded interpretations from saved metrics.
 
-The full suite reported `121 passed, 1 warning`. The warning comes from the external `anyio` pytest plugin and is not caused by MarketMind code.
+The full suite at that time reported `121 passed, 1 warning`. The warning comes from the external `anyio` pytest plugin and is not caused by MarketMind code.
 
-The real Olist integration run produced these actual metrics:
+The pre-audit Olist integration run produced these historical metrics:
 
 - Segmentation: KMeans, 3 clusters, silhouette `0.7191`, cluster sizes `2922 / 89200 / 2861`.
-- Churn: ROC-AUC `0.5771`, PR-AUC `0.9900`, F1 `0.8524`, precision `0.9892`, recall `0.7488`, snapshot-based split.
-- Forecasting: model MAE `5470.36`, RMSE `6755.48`, MAPE `46.89%`; lag-1 baseline MAE `6288.12`, RMSE `8064.85`, MAPE `24.82%`; chronological split.
+- Churn: ROC-AUC `0.5771`, PR-AUC `0.9900`, F1 `0.8524`, precision `0.9892`, recall `0.7488`.
+- Forecasting: model MAE `5470.36`, RMSE `6755.48`, MAPE `46.89%`; lag-1 baseline MAE `6288.12`, RMSE `8064.85`, MAPE `24.82%`.
 - Review sentiment: F1 `0.9134`, precision `0.9422`, recall `0.8862`, ROC-AUC `0.9460`, PR-AUC `0.9660`.
 
-The forecasting baseline has lower MAPE because low-volume or zero-revenue days amplify percentage errors; MAE and RMSE favor the Ridge model. No result was fabricated.
+Independent audit found methodological issues affecting interpretation of these values. They are now treated as superseded and must be regenerated before being presented as final validated results.
 
 ### Milestone 17 completed
 
 Final documentation was completed in `README.md`, `docs/ARCHITECTURE.md`, `docs/EXECUTION_FLOW.md`, this development log, `docs/MILESTONES.md`, and `docs/DOMAIN_ADAPTERS.md`.
 
+### Independent audit remediation
+
+An independent read-only audit found no critical security issue and confirmed that no raw data, artifacts, caches, credentials, or `.env` files are tracked in Git. It did identify ML validation and workflow issues. The following corrections were applied after owner approval:
+
+- Churn panel snapshot spacing now defaults to the 180-day prediction horizon, and `train_churn_model()` rejects validation splits where training label windows extend into the test period.
+- Classification metrics now report `positive_rate` and `PR-AUC_baseline`; churn PR-AUC can no longer be read without its no-skill baseline.
+- `average_order_value` is now computed as monetary value divided by distinct order count, not as mean item price.
+- Forecasting now uses scaled Ridge, an approved feature allow-list, date-boundary chronological splitting, explicit `horizon_days: 1`, zero-row accounting for MAPE, and a distinct training-median fallback metric.
+- Sentiment training removes duplicate normalized review text before splitting and reports positive-rate context and the `task_label` `rating-derived positive-review classification`.
+- Olist task execution moved from the dashboard package to `src/domains/ecommerce/tasks.py`; dashboard model execution now requires explicit approval at the execution boundary.
+- Dashboard uploads now enforce file count/size limits, reject duplicate names, parse errors, and structural validation failures; recommended tasks are filtered to executable candidates; artifact rendering is guarded; grounded interpretations are displayed.
+- Full workflow artifact keys are namespaced by task.
+- `.env.example` was added with placeholders only.
+
 ### Verification status
 
-Implementation and testing are complete at `121 passed, 1 warning`. Milestones 9–17 remain uncommitted locally and await explicit owner confirmation at the next Git checkpoint.
+After remediation, the full pytest suite reports `130 passed, 1 warning`. The warning remains external to MarketMind code. A Streamlit `AppTest` smoke run verified upload → validation → profile → recommendations → approval → model task → metrics/interpretation display with no app exceptions. Milestones 1–17 are committed and pushed at `2e3b31b`; audit remediation is local and awaits the next explicit Git checkpoint. Olist metrics must be regenerated on the approved local files before final resume use.

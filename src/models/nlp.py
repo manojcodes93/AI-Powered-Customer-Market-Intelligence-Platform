@@ -59,6 +59,15 @@ def train_sentiment_model(
         score_column=score_column,
         positive_threshold=positive_threshold,
     )
+    normalized_text = (
+        frame[text_column]
+        .astype("string")
+        .str.casefold()
+        .str.replace(r"\s+", " ", regex=True)
+        .str.strip()
+    )
+    duplicate_rows_removed = int(normalized_text.duplicated().sum())
+    frame = frame.loc[~normalized_text.duplicated()].copy()
     if len(frame) < 10:
         raise ValueError("At least 10 usable reviews are required.")
     if frame["sentiment"].nunique() < 2:
@@ -103,11 +112,15 @@ def train_sentiment_model(
     metrics.update(
         {
             "algorithm": "TF-IDF + LogisticRegression",
-            "split_strategy": "stratified random",
+            "task_label": "rating-derived positive-review classification",
+            "split_strategy": "stratified random after normalized-text deduplication",
             "preprocessing": "strip_accents, lowercase, unigrams and bigrams",
             "positive_threshold": positive_threshold,
+            "duplicate_rows_removed": duplicate_rows_removed,
             "train_rows": len(train),
             "test_rows": len(test),
+            "train_positive_rate": float(train["sentiment"].mean()),
+            "test_positive_rate": metrics["positive_rate"],
             "transformers_used": False,
         }
     )

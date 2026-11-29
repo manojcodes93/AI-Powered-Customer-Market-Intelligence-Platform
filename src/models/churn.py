@@ -62,6 +62,13 @@ def train_churn_model(
         column=time_column,
         train_fraction=train_fraction,
     )
+    if "prediction_window_end" in dataset.columns:
+        train_window_end = pd.to_datetime(train["prediction_window_end"]).max()
+        test_snapshot_start = pd.to_datetime(test[time_column]).min()
+        if train_window_end > test_snapshot_start:
+            raise ValueError(
+                "Churn validation windows overlap: training labels extend into the test period."
+            )
     x_train = train[list(feature_columns)].apply(pd.to_numeric, errors="coerce")
     x_test = test[list(feature_columns)].apply(pd.to_numeric, errors="coerce")
     medians = x_train.median(numeric_only=True)
@@ -99,6 +106,20 @@ def train_churn_model(
             "feature_columns": list(feature_columns),
             "train_rows": len(train),
             "test_rows": len(test),
+            "train_max_prediction_window_end": (
+                str(pd.to_datetime(train["prediction_window_end"]).max())
+                if "prediction_window_end" in train.columns
+                else None
+            ),
+            "test_first_snapshot": str(pd.to_datetime(test[time_column]).min()),
+            "train_test_customers_overlap": (
+                len(
+                    set(train[id_column].dropna())
+                    & set(test[id_column].dropna())
+                )
+                if id_column in train.columns and id_column in test.columns
+                else None
+            ),
         }
     )
 

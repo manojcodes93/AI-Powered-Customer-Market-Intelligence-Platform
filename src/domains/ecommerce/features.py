@@ -81,7 +81,7 @@ def build_segmentation_features(
         group_columns=(customer_key,),
         aggregations={
             order_key: ("nunique",),
-            price_column: ("sum", "mean"),
+            price_column: ("sum",),
         },
     )
     recency = group_recency_days(
@@ -91,13 +91,17 @@ def build_segmentation_features(
         cutoff=cutoff,
     )
     result = aggregated.merge(recency, on=customer_key, how="left")
-    return result.rename(
+    result = result.rename(
         columns={
             f"{order_key}_nunique": "frequency_orders",
             f"{price_column}_sum": "monetary_value",
-            f"{price_column}_mean": "average_order_value",
         }
     )
+    frequency = pd.to_numeric(result["frequency_orders"], errors="coerce").replace(0, pd.NA)
+    result["average_order_value"] = pd.to_numeric(
+        result["monetary_value"], errors="coerce"
+    ) / frequency
+    return result
 
 
 def build_churn_dataset(
@@ -186,7 +190,7 @@ def build_churn_panel(
     items: pd.DataFrame | None = None,
     snapshot_dates: Sequence[pd.Timestamp] | None = None,
     n_snapshots: int = 3,
-    spacing_days: int = 90,
+    spacing_days: int = PREDICTION_DAYS,
 ) -> pd.DataFrame:
     """Build several churn snapshots for time-based validation."""
     timestamp_column = "order_purchase_timestamp"
@@ -214,6 +218,11 @@ def build_churn_panel(
         snapshots = sorted(candidates)
     else:
         snapshots = sorted(pd.Timestamp(snapshot) for snapshot in snapshot_dates)
+        if snapshots and (
+            snapshots[0] < dataset_start + timedelta(days=OBSERVATION_DAYS)
+            or snapshots[-1] > dataset_end - timedelta(days=PREDICTION_DAYS)
+        ):
+            raise ValueError("Explicit snapshot windows are not fully observable.")
 
     frames = []
     for snapshot in snapshots:

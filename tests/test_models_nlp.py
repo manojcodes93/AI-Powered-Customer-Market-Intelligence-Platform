@@ -63,6 +63,18 @@ def test_train_sentiment_model_returns_metrics_and_predictions():
     assert len(result.predictions) == result.metrics["test_rows"]
 
 
+def test_train_sentiment_model_removes_duplicate_review_text():
+    reviews = review_frame()
+    duplicate = reviews.iloc[[0]].copy()
+    reviews = pd.concat([reviews, duplicate], ignore_index=True)
+
+    result = train_sentiment_model(reviews)
+
+    assert result.metrics["duplicate_rows_removed"] == 1
+    assert result.metrics["train_rows"] + result.metrics["test_rows"] == 12
+    assert result.metrics["task_label"] == "rating-derived positive-review classification"
+
+
 def test_train_sentiment_model_requires_both_classes():
     reviews = review_frame()
     reviews["review_score"] = 5

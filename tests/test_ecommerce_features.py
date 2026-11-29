@@ -1,8 +1,12 @@
+from inspect import signature
+
 import pandas as pd
 import pytest
 
+from src.domains.ecommerce.adapter import PREDICTION_DAYS
 from src.domains.ecommerce.features import (
     build_churn_dataset,
+    build_churn_panel,
     build_daily_revenue,
     build_forecast_features,
     build_segmentation_features,
@@ -33,6 +37,25 @@ def test_build_segmentation_features_uses_only_valid_orders():
     assert row["monetary_value"] == 30.0
     assert row["average_order_value"] == 15.0
     assert row["recency_days"] == 1.0
+
+
+def test_build_segmentation_features_uses_order_value_not_item_price_mean():
+    orders = pd.DataFrame(
+        {
+            "customer_unique_id": ["u1"],
+            "order_id": ["o1"],
+            "order_purchase_timestamp": pd.to_datetime(["2024-01-01"]),
+            "order_status": ["delivered"],
+        }
+    )
+    items = pd.DataFrame({"order_id": ["o1", "o1"], "price": [10.0, 20.0]})
+
+    result = build_segmentation_features(orders, items)
+
+    row = result.iloc[0]
+    assert row["frequency_orders"] == 1
+    assert row["monetary_value"] == 30.0
+    assert row["average_order_value"] == 30.0
 
 
 def test_build_churn_dataset_uses_180_day_windows_excluding_canceled_activity():
@@ -74,6 +97,12 @@ def test_build_churn_dataset_uses_180_day_windows_excluding_canceled_activity():
     assert result.loc["u2", "monetary_value"] == 20.0
     assert result["snapshot_date"].iloc[0] == snapshot
     assert result["prediction_window_end"].iloc[0] == dataset_end
+
+
+def test_build_churn_panel_default_spacing_matches_prediction_window():
+    parameter = signature(build_churn_panel).parameters["spacing_days"]
+
+    assert parameter.default == PREDICTION_DAYS
 
 
 def test_build_churn_dataset_rejects_window_changes():

@@ -18,7 +18,8 @@ def feature_frame():
 def test_train_forecast_model_uses_chronological_split():
     result = train_forecast_model(feature_frame())
 
-    assert result.metrics["split_strategy"] == "chronological"
+    assert result.metrics["split_strategy"] == "chronological date-boundary"
+    assert result.metrics["horizon_days"] == 1
     assert result.metrics["train_rows"] + result.metrics["test_rows"] == len(feature_frame())
     assert result.metrics["train_end"] < result.metrics["test_start"]
     assert "model" in result.metrics
@@ -30,6 +31,13 @@ def test_train_forecast_model_requires_target_column():
     frame = feature_frame().drop(columns="revenue")
 
     with pytest.raises(ValueError, match="date and target columns"):
+        train_forecast_model(frame)
+
+
+def test_train_forecast_model_rejects_unapproved_features():
+    frame = feature_frame().assign(future_leakage=lambda data: data["revenue"])
+
+    with pytest.raises(ValueError, match="Unapproved forecasting features"):
         train_forecast_model(frame)
 
 

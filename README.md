@@ -34,7 +34,7 @@ python -m venv .venv
 pip install -r requirements.txt
 ```
 
-Create a local `.env` only if an optional GenAI provider is later approved. Never commit `.env`, datasets, or artifacts.
+Use `.env.example` as a placeholder template only. Create a local `.env` only if an optional GenAI provider is later approved. Never commit real secrets, datasets, or artifacts.
 
 ## Data setup
 
@@ -77,19 +77,19 @@ The dashboard supports upload → profile → recommend → approve → run → 
 python -m pytest -q
 ```
 
-Current result: `121 passed, 1 warning`. The warning comes from the external `anyio` pytest plugin.
+Current result after audit remediation: `130 passed, 1 warning`. The warning comes from the external `anyio` pytest plugin.
 
 ## Model summary
 
-Actual Olist integration metrics from the completed local run:
+The following Olist metrics were produced **before** audit remediation and are now treated as historical, superseded results:
 
 - Segmentation: KMeans on standardized RFM features; silhouette `0.7191`.
-- Churn: class-weighted logistic regression with snapshot-based validation; ROC-AUC `0.5771`, PR-AUC `0.9900`, F1 `0.8524`.
-- Forecasting: Ridge with chronological validation; model MAE `5470.36`, RMSE `6755.48`, MAPE `46.89%`; compared with lag-1 persistence baseline MAE `6288.12`, RMSE `8064.85`, MAPE `24.82%`.
-- Review sentiment: TF-IDF unigrams/bigrams plus logistic regression; F1 `0.9134`, ROC-AUC `0.9460`.
+- Churn: ROC-AUC `0.5771`, PR-AUC `0.9900`, F1 `0.8524`.
+- Forecasting: model MAE `5470.36`, RMSE `6755.48`, MAPE `46.89%`; lag-1 baseline MAE `6288.12`, RMSE `8064.85`, MAPE `24.82%`.
+- Review sentiment: F1 `0.9134`, ROC-AUC `0.9460`.
 
-These results are local outputs, not committed artifacts. See `docs/MILESTONES.md` and `docs/DEVELOPMENT_LOG.md` for limitations.
+They must not be quoted as final validated results until the workflow is rerun on the approved Olist files. Audit fixes changed churn snapshot spacing, PR-AUC baseline reporting, average order value, forecasting evaluation, and sentiment deduplication. See `docs/DEVELOPMENT_LOG.md` for details.
 
 ## Governance
 
-`AGENTS.md` is the controlling project document. Commits and pushes occur only at major checkpoints after explicit owner confirmation. At the current checkpoint, Milestones 9–17 are implemented and tested locally but are not yet committed or pushed.
+`AGENTS.md` is the controlling project document. Commits and pushes occur only at major checkpoints after explicit owner confirmation. The last pushed checkpoint is `2e3b31b`; audit remediation is implemented locally and awaits the next explicit Git checkpoint.

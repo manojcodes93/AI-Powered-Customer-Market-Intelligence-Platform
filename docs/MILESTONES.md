@@ -2,8 +2,8 @@
 
 This document expands the milestone list in `AGENTS.md`. Sequential progress through approved milestones is pre-authorized; major checkpoints govern reporting and Git pushes.
 
-Current checkpoint: Milestone 17 — Final documentation; implementation complete and awaiting checkpoint confirmation.
-Last pushed checkpoint: Milestones 7–8 — reproducible cleaning and leakage-safe feature engineering (`41c53f6`).
+Current checkpoint: Audit remediation after independent verification; awaiting next explicit Git checkpoint.
+Last pushed checkpoint: Milestones 9–17 — models, dashboard, integration, and documentation (`2e3b31b`).
 
 ## Milestones
 
@@ -36,15 +36,15 @@ Last pushed checkpoint: Milestones 7–8 — reproducible cleaning and leakage-s
 
 ## Completion status
 
-Milestones 1–17 are implemented locally. The last pushed checkpoint remains `41c53f6`; Milestones 9–17 are staged for the next major checkpoint and have not been committed or pushed.
+Milestones 1–17 were committed and pushed at `2e3b31b`. Independent audit remediation is implemented locally and awaits the next explicit Git checkpoint.
 
-Integration verification was run on the approved Olist CSV files. Full pytest result: `121 passed, 1 warning`. The warning comes from the external `anyio` pytest plugin.
+After remediation, full pytest result is `130 passed, 1 warning`. The warning comes from the external `anyio` pytest plugin.
 
-Actual Olist metrics from the integration run:
+Historical Olist metrics from the pre-audit integration run are superseded and must not be presented as final validated results:
 
 - Segmentation: KMeans, 3 clusters, silhouette `0.7191`, cluster sizes `2922 / 89200 / 2861`.
-- Churn: ROC-AUC `0.5771`, PR-AUC `0.9900`, F1 `0.8524`, precision `0.9892`, recall `0.7488`, snapshot-based split.
-- Forecasting: model MAE `5470.36`, RMSE `6755.48`, MAPE `46.89%`; lag-1 baseline MAE `6288.12`, RMSE `8064.85`, MAPE `24.82%`; chronological split.
+- Churn: ROC-AUC `0.5771`, PR-AUC `0.9900`, F1 `0.8524`, precision `0.9892`, recall `0.7488`.
+- Forecasting: model MAE `5470.36`, RMSE `6755.48`, MAPE `46.89%`; lag-1 baseline MAE `6288.12`, RMSE `8064.85`, MAPE `24.82%`.
 - Review sentiment: F1 `0.9134`, precision `0.9422`, recall `0.8862`, ROC-AUC `0.9460`, PR-AUC `0.9660`.
 
-Forecasting limitation: MAPE is lower for the persistence baseline because low-volume or zero-revenue days amplify percentage errors; MAE and RMSE favor the Ridge model.
+Reason for supersession: churn validation windows overlapped, PR-AUC lacked a prevalence baseline, average order value was computed as item-price mean, forecast MAPE excluded zero actuals without row accounting, and sentiment splitting could contain duplicate review text. Corrected metrics require a rerun on the approved Olist files.

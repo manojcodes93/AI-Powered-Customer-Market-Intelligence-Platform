@@ -80,13 +80,25 @@ def test_clean_uploaded_tables_adds_valid_purchase_flag():
     assert "is_valid_purchase" in cleaned["olist_orders_dataset"].columns
 
 
-def test_run_selected_task_review_sentiment():
-    result = run_selected_task("review_sentiment", upload_frames())
+def test_run_selected_task_review_sentiment(tmp_path):
+    result = run_selected_task(
+        "review_sentiment",
+        upload_frames(),
+        approved=True,
+        artifact_root=tmp_path,
+    )
 
     assert "F1" in result["metrics"]
     assert "predictions" in result["tables"]
+    assert "interpretation" in result
+    assert (tmp_path / "review_sentiment" / "metrics.json").exists()
+
+
+def test_run_selected_task_requires_explicit_approval():
+    with pytest.raises(PermissionError, match="Explicit approval"):
+        run_selected_task("review_sentiment", upload_frames())
 
 
 def test_run_selected_task_rejects_unknown_task():
     with pytest.raises(ValueError, match="Unknown task"):
-        run_selected_task("unknown", upload_frames())
+        run_selected_task("unknown", upload_frames(), approved=True)
