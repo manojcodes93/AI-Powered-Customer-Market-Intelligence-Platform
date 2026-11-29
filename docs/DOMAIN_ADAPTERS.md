@@ -80,6 +80,8 @@ Implemented model modules:
 - `src/models/forecasting.py`: Ridge with lag-1 persistence baseline and chronological validation.
 - `src/models/nlp.py`: TF-IDF plus logistic regression on rating-derived sentiment labels.
 
+Actual Olist validation after audit remediation: segmentation silhouette `0.7192`; churn ROC-AUC `0.5809`, PR-AUC `0.9897` against baseline `0.9871`, F1 `0.7730`; forecasting MAE `5471.07`, RMSE `6757.47`, MAPE `46.92%` versus persistence MAPE `24.82%`; review sentiment F1 `0.9063` against positive-rate baseline `0.6144`. Churn is limited by severe inactivity imbalance; forecasting is better on absolute error but worse on relative error; sentiment labels are rating-derived. Historical pre-audit metrics are superseded.
+
 ### Execution boundary
 
 Olist is the active execution domain for the MVP. Geolocation is deferred. Only approved pipeline specs may run. No fake data may be generated. Generated data and artifacts remain local-only.

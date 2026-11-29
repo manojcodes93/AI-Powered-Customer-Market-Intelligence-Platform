@@ -2,8 +2,8 @@
 
 This document expands the milestone list in `AGENTS.md`. Sequential progress through approved milestones is pre-authorized; major checkpoints govern reporting and Git pushes.
 
-Current checkpoint: Audit remediation after independent verification; awaiting next explicit Git checkpoint.
-Last pushed checkpoint: Milestones 9–17 — models, dashboard, integration, and documentation (`2e3b31b`).
+Current checkpoint: Real Olist validation, full Streamlit workflow verification, and final results documentation; awaiting next explicit Git checkpoint.
+Last pushed checkpoint: Audit remediation (`0ae60bd`).
 
 ## Milestones
 
@@ -36,15 +36,15 @@ Last pushed checkpoint: Milestones 9–17 — models, dashboard, integration, an
 
 ## Completion status
 
-Milestones 1–17 were committed and pushed at `2e3b31b`. Independent audit remediation is implemented locally and awaits the next explicit Git checkpoint.
+Milestones 1–17 were committed and pushed at `2e3b31b`; audit remediation was committed and pushed at `0ae60bd`. Real-data validation and its documentation are local and await the next explicit Git checkpoint.
 
-After remediation, full pytest result is `130 passed, 1 warning`. The warning comes from the external `anyio` pytest plugin.
+Full pytest result after real-data validation and preview-cap fix: `131 passed, 1 warning`. The warning comes from the external `anyio` pytest plugin.
 
-Historical Olist metrics from the pre-audit integration run are superseded and must not be presented as final validated results:
+Actual validated Olist results after audit remediation:
 
-- Segmentation: KMeans, 3 clusters, silhouette `0.7191`, cluster sizes `2922 / 89200 / 2861`.
-- Churn: ROC-AUC `0.5771`, PR-AUC `0.9900`, F1 `0.8524`, precision `0.9892`, recall `0.7488`.
-- Forecasting: model MAE `5470.36`, RMSE `6755.48`, MAPE `46.89%`; lag-1 baseline MAE `6288.12`, RMSE `8064.85`, MAPE `24.82%`.
-- Review sentiment: F1 `0.9134`, precision `0.9422`, recall `0.8862`, ROC-AUC `0.9460`, PR-AUC `0.9660`.
+- Segmentation: KMeans, 3 clusters, silhouette `0.7192`, cluster sizes `2856 / 89102 / 3025`.
+- Churn: ROC-AUC `0.5809`, PR-AUC `0.9897`, PR-AUC baseline `0.9871`, F1 `0.7730`, accuracy `0.6324`, precision `0.9897`, recall `0.6342`. Always-positive baseline: accuracy `0.9871`, F1 `0.9935`.
+- Forecasting: model MAE `5471.07`, RMSE `6757.47`, MAPE `46.92%` on 141 nonzero rows; lag-1 persistence MAE `6288.12`, RMSE `8064.85`, MAPE `24.82%`. The model improves absolute error but loses on MAPE.
+- Review sentiment: F1 `0.9063`, precision `0.9412`, recall `0.8740`, ROC-AUC `0.9470`, PR-AUC `0.9618`, positive-rate baseline `0.6144`; 5,952 duplicate reviews removed before splitting.
 
-Reason for supersession: churn validation windows overlapped, PR-AUC lacked a prevalence baseline, average order value was computed as item-price mean, forecast MAPE excluded zero actuals without row accounting, and sentiment splitting could contain duplicate review text. Corrected metrics require a rerun on the approved Olist files.
+Historical pre-audit results remain superseded because churn validation windows overlapped, PR-AUC lacked a prevalence baseline, average order value was computed as item-price mean, forecast MAPE omitted row accounting, and sentiment splitting could contain duplicate text.

@@ -7,6 +7,8 @@ import streamlit as st
 from src.core.artifacts import load_json
 from src.data.validator import validate_dataframe
 from src.dashboard.workflow import (
+    MAX_PREVIEW_ROWS,
+    preview_table,
     profile_uploaded_tables,
     recommend_tasks,
     run_generic_pipeline,
@@ -134,7 +136,13 @@ if uploaded_files:
                     st.write(result["interpretation"])
                     for name, table in result["tables"].items():
                         st.subheader(name.replace("_", " ").title())
-                        st.dataframe(table)
+                        preview = preview_table(table)
+                        st.dataframe(preview)
+                        if len(table) > len(preview):
+                            st.caption(
+                                f"Showing {MAX_PREVIEW_ROWS} of {len(table)} rows; "
+                                "full results are saved in artifacts."
+                            )
 
 st.subheader("Saved artifacts")
 artifact_root = Path("artifacts")

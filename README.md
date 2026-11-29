@@ -69,7 +69,7 @@ This writes local artifacts under `artifacts/`, including EDA summaries, model m
 streamlit run src/dashboard/app.py
 ```
 
-The dashboard supports upload → profile → recommend → approve → run → results. It requires explicit approval before running the selected preparation pipeline or model task.
+The dashboard supports upload → profile → recommend → approve → run → results. It requires explicit approval before running the selected preparation pipeline or model task. Result tables show a 1,000-row preview; full outputs remain in `artifacts/`.
 
 ## Run tests
 
@@ -77,19 +77,23 @@ The dashboard supports upload → profile → recommend → approve → run → 
 python -m pytest -q
 ```
 
-Current result after audit remediation: `130 passed, 1 warning`. The warning comes from the external `anyio` pytest plugin.
+Current result after audit remediation, real-data validation, and the dashboard preview fix: `131 passed, 1 warning`. The warning comes from the external `anyio` pytest plugin.
 
-## Model summary
+## Validated Olist results
 
-The following Olist metrics were produced **before** audit remediation and are now treated as historical, superseded results:
+These results were measured on the eight approved Olist CSV files after audit remediation. Raw Olist data: 99,441 orders and customers, 112,650 order items, 99,224 reviews, order dates from `2016-09-04` to `2018-10-17`. Valid purchase rules leave 98,207 orders across 94,990 customers; 96.96% of those customers have one valid order.
 
-- Segmentation: KMeans on standardized RFM features; silhouette `0.7191`.
-- Churn: ROC-AUC `0.5771`, PR-AUC `0.9900`, F1 `0.8524`.
-- Forecasting: model MAE `5470.36`, RMSE `6755.48`, MAPE `46.89%`; lag-1 baseline MAE `6288.12`, RMSE `8064.85`, MAPE `24.82%`.
-- Review sentiment: F1 `0.9134`, ROC-AUC `0.9460`.
+- **Segmentation:** KMeans, 3 clusters, silhouette `0.7192`. Cluster sizes: `2,856 / 89,102 / 3,025`. The large cluster is predominantly one-order, low-value customers; the small high-value cluster averages about R$1,002 per customer; the repeat cluster averages 2.11 orders.
+- **Churn:** Logistic regression; non-overlapping 180-day snapshot validation; ROC-AUC `0.5809`, PR-AUC `0.9897`, positive-rate/no-skill PR baseline `0.9871`, F1 `0.7730`, accuracy `0.6324`, precision `0.9897`, recall `0.6342`. The always-positive baseline gives accuracy `0.9871` and F1 `0.9935`, so this is not a strong practical churn model; PR-AUC is only `0.0026` above the prevalence baseline. Do not quote the historical `0.9900` as a meaningful validated score.
+- **Forecasting:** Scaled Ridge, one-day horizon, chronological date-boundary split; MAE `5471.07`, RMSE `6757.47`, MAPE `46.92%` on 141 nonzero test rows with 4 zero rows excluded. Lag-1 persistence: MAE `6288.12`, RMSE `8064.85`, MAPE `24.82%`. Ridge improves absolute error but is materially worse on relative error, especially in the lowest revenue quartile.
+- **Review sentiment:** TF-IDF + LogisticRegression on deduplicated review text; 5,952 duplicate rows removed; F1 `0.9063`, ROC-AUC `0.9470`, PR-AUC `0.9618`, positive-rate baseline `0.6144`, accuracy `0.8890`. Labels are rating-derived positive-review labels, not independently validated sentiment.
 
-They must not be quoted as final validated results until the workflow is rerun on the approved Olist files. Audit fixes changed churn snapshot spacing, PR-AUC baseline reporting, average order value, forecasting evaluation, and sentiment deduplication. See `docs/DEVELOPMENT_LOG.md` for details.
+Business interpretation, baselines, leakage checks, and data-quality limitations are documented in `docs/DEVELOPMENT_LOG.md`, `docs/MILESTONES.md`, and `docs/DOMAIN_ADAPTERS.md`.
+
+## Historical results
+
+The pre-audit Olist results were generated with overlapping churn windows, unbaselined PR-AUC, incorrect average order value, incomplete forecasting row accounting, and possible duplicate review text. They are superseded and must not be quoted as final validated results.
 
 ## Governance
 
-`AGENTS.md` is the controlling project document. Commits and pushes occur only at major checkpoints after explicit owner confirmation. The last pushed checkpoint is `2e3b31b`; audit remediation is implemented locally and awaits the next explicit Git checkpoint.
+`AGENTS.md` is the controlling project document. Commits and pushes occur only at major checkpoints after explicit owner confirmation. The last pushed checkpoint is `0ae60bd`; real-data validation, dashboard preview fix, and documentation updates await the next explicit Git checkpoint.

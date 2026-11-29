@@ -64,7 +64,7 @@ Limitations: numeric validation cannot detect every unsupported textual claim, s
 
 ### Milestone 15 completed
 
-The interactive dashboard was implemented in `src/dashboard/`. `src/core/steps.py` registers generic `profile`, `eda_report`, and `clean` steps. `src/dashboard/workflow.py` contains thin Streamlit-facing helpers for profiling uploads, running the rule-based recommender, building approved specs, and delegating task execution. `src/dashboard/app.py` handles Streamlit upload validation, profile display, recommendations, approval, pipeline execution, model execution, and safe artifact display. Domain execution was later moved to `src/domains/ecommerce/tasks.py` during audit remediation.
+The interactive dashboard was implemented in `src/dashboard/`. `src/core/steps.py` registers generic `profile`, `eda_report`, and `clean` steps. `src/dashboard/workflow.py` contains thin Streamlit-facing helpers for profiling uploads, running the rule-based recommender, building approved specs, limiting result previews, and delegating task execution. `src/dashboard/app.py` handles Streamlit upload validation, profile display, recommendations, approval, pipeline execution, model execution, and safe artifact display. Domain execution was later moved to `src/domains/ecommerce/tasks.py` during audit remediation.
 
 Feature-column constants for the dashboard were added to `src/domains/ecommerce/features.py`.
 
@@ -101,6 +101,50 @@ An independent read-only audit found no critical security issue and confirmed th
 - Full workflow artifact keys are namespaced by task.
 - `.env.example` was added with placeholders only.
 
+## 2026-11-29
+
+### Real-data validation after remediation
+
+The eight approved Olist CSV files were present locally in `data/raw/olist/`; nothing was downloaded and no synthetic data was used. Raw row counts: customers `99,441`, orders `99,441`, order items `112,650`, payments `103,886`, reviews `99,224`, products `32,951`, sellers `3,095`, and category translations `71`. Order dates span `2016-09-04` to `2018-10-17`. Valid purchase rules leave `98,207` orders and `94,990` customers; `92,102` customers (`96.96%`) have one valid order. `58,247` reviews have no comment text.
+
+The corrected full workflow was rerun on these files. Actual measured results:
+
+#### Segmentation
+
+KMeans on standardized RFM features produced 3 clusters with silhouette `0.7192`. Cluster sizes are `2,856`, `89,102`, and `3,025`. The largest cluster is one-order, low-value behavior (mean R$109.69 per customer). The high-value cluster averages R$1,002.10 per customer, and the repeat cluster averages `2.11` orders and R$241.55. Silhouette measures separation, not business truth; there is no ground-truth segment label. This is usable for campaign hypothesis generation, not proof of customer value or loyalty.
+
+#### Churn prediction
+
+Logistic regression used only pre-window RFM plus tenure features. Training snapshots were `2017-03-12` and `2017-09-08`; the test snapshot was `2018-03-07`. Training rows: `23,175`; test rows: `35,338`. Snapshot windows are spaced by 180 days and the guard confirms no train label window extends into the test period.
+
+Actual metrics: ROC-AUC `0.5809`, PR-AUC `0.9897`, PR-AUC/no-skill baseline `0.9871`, accuracy `0.6324`, precision `0.9897`, recall `0.6342`, and F1 `0.7730`. The confusion matrix is `TP=22,123`, `FP=231`, `TN=224`, `FN=12,760`. The always-positive baseline gives accuracy `0.9871` and F1 `0.9935`; PR-AUC is only `0.0026` above baseline. Therefore the historical `0.9900` PR-AUC was a prevalence artifact and must not be presented as meaningful validated performance.
+
+The model is conservative: when it predicts inactivity it is usually right, but it misses about 36.6% of actually inactive customers. ROC-AUC near `0.58` shows weak ranking quality. Practical use should be limited to a small high-confidence retention list, not broad churn forecasting.
+
+Leakage and data-quality checks: `374` customers appear in both train and test snapshots, covering `1.06%` of test rows. Re-scoring the `98.94%` novel-customer test rows gives F1 `0.7728`, so overlap is not materially inflating the headline result. The dominant issue is label imbalance from a dataset where `96.96%` of valid customers made only one purchase. Competitor purchases are unobservable, Olist has no contractual churn field, and recent customers near the dataset end may not be labelable.
+
+#### Sales forecasting
+
+Scaled Ridge used approved past-only lag, rolling, and calendar features with a one-day horizon. The chronological date-boundary split trained on `578` days through `2018-04-11` and tested on `145` days from `2018-04-12` to `2018-09-03`; no random split was used. Four zero-revenue test rows were excluded from MAPE with row accounting (`141` nonzero rows used).
+
+Actual model metrics: MAE `5471.07`, RMSE `6757.47`, MAPE `46.92%`. Lag-1 persistence baseline: MAE `6288.12`, RMSE `8064.85`, MAPE `24.82%`. A diagnostic lag-7 baseline was worse: MAE `8151.23`, RMSE `10573.59`, MAPE `72.59%`. Ridge improves MAE by about `13.0%` and RMSE by about `16.2%` versus persistence, but MAPE is about `22.1` percentage points worse. MAPE by actual-revenue quartile is `141.0%` for the lowest quartile versus `40.0%` for persistence; for the other quartiles Ridge is roughly `13.5%–15.2%` versus `17.2%–21.2%` for persistence.
+
+In business terms, Ridge is better for absolute daily revenue error and typical mid/high-volume days, but it is unreliable for percentage planning on quiet days. Overall bias is small (mean error `+118.85`), yet individual spike days have large errors. Data-quality limitations include a short 145-day test window, zero-revenue days, and no external demand drivers.
+
+#### Review sentiment analysis
+
+TF-IDF plus logistic regression classified rating-derived positive reviews (`review_score >= 4`) after stripping accents, lowercasing, and using unigrams/bigrams. Normalized-text deduplication removed `5,952` rows, leaving `27,998` training and `7,000` test rows; splits were stratified random with train positive rate `0.6145` and test positive rate `0.6144`.
+
+Actual metrics: accuracy `0.8890`, precision `0.9412`, recall `0.8740`, F1 `0.9063`, ROC-AUC `0.9470`, PR-AUC `0.9618`, and PR-AUC baseline `0.6144`. The always-positive baseline accuracy is `0.6144`. This is strong for triaging positive versus negative review text, but the label is rating-derived rather than independently validated sentiment; exact normalized deduplication does not eliminate near-duplicates; `58,247` raw reviews have no comment text and are excluded; random splitting does not test temporal drift.
+
+#### Complete application validation
+
+Streamlit `AppTest` verification used the real Olist files and covered upload, duplicate-filename rejection, structural validation, profiling, executable recommendations, unapproved-task rejection, approval, generic preparation, all four model tasks, metrics display, grounded interpretation display, and saved artifacts. No application exceptions occurred.
+
+A genuine performance problem was found during full-data UI execution: rendering full result tables with tens of thousands of rows stalled the test run. `MAX_PREVIEW_ROWS = 1000` was added in `src/dashboard/workflow.py` and applied in `src/dashboard/app.py`; full results remain in local artifacts. After the fix, full-data task execution and artifact generation completed for all four tasks. A separate real-data subset run also verified the complete UI path quickly.
+
+GenAI output remained the deterministic artifact-only fallback because no provider or API key was configured. `provider_used` is `false`, and interpretations quote only saved metrics/artifact paths.
+
 ### Verification status
 
-After remediation, the full pytest suite reports `130 passed, 1 warning`. The warning remains external to MarketMind code. A Streamlit `AppTest` smoke run verified upload → validation → profile → recommendations → approval → model task → metrics/interpretation display with no app exceptions. Milestones 1–17 are committed and pushed at `2e3b31b`; audit remediation is local and awaits the next explicit Git checkpoint. Olist metrics must be regenerated on the approved local files before final resume use.
+Final pytest result is `131 passed, 1 warning`. The warning remains external to MarketMind code. Milestones 1–17 are committed at `2e3b31b`; audit remediation is committed and pushed at `0ae60bd`. Real-data validation and its documentation are local and await the next explicit Git checkpoint.

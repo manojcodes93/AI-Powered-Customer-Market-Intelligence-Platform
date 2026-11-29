@@ -2,8 +2,10 @@ import pandas as pd
 import pytest
 
 from src.dashboard.workflow import (
+    MAX_PREVIEW_ROWS,
     build_approved_spec,
     clean_uploaded_tables,
+    preview_table,
     profile_uploaded_tables,
     recommend_tasks,
     run_selected_task,
@@ -92,6 +94,14 @@ def test_run_selected_task_review_sentiment(tmp_path):
     assert "predictions" in result["tables"]
     assert "interpretation" in result
     assert (tmp_path / "review_sentiment" / "metrics.json").exists()
+
+
+def test_preview_table_caps_dashboard_rows():
+    table = pd.DataFrame({"value": range(MAX_PREVIEW_ROWS + 5)})
+
+    preview = preview_table(table)
+
+    assert len(preview) == MAX_PREVIEW_ROWS
 
 
 def test_run_selected_task_requires_explicit_approval():

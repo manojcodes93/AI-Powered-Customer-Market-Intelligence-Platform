@@ -11,6 +11,7 @@ from src.domains.ecommerce.adapter import EcommerceAdapter
 from src.domains.ecommerce.tasks import clean_tables, run_task
 
 GENERIC_STEPS = ("profile", "eda_report", "clean")
+MAX_PREVIEW_ROWS = 1000
 
 
 def default_adapter_registry() -> AdapterRegistry:
@@ -72,6 +73,11 @@ def run_generic_pipeline(frame: object, *, name: str = "upload") -> dict[str, ob
 def clean_uploaded_tables(frames: dict[str, object]) -> dict[str, object]:
     """Clean uploaded tables using domain rules keyed by file stem."""
     return clean_tables(frames)
+
+
+def preview_table(table: object, max_rows: int = MAX_PREVIEW_ROWS) -> object:
+    """Limit dashboard result previews; full tables remain in local artifacts."""
+    return table.head(max_rows)
 
 
 def run_selected_task(

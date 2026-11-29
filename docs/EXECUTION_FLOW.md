@@ -19,7 +19,7 @@ The application follows this sequence:
 ## End-to-end entry points
 
 - Full local workflow: `python -c "from src.core.application import run_full_workflow; run_full_workflow()"` loads eight Olist CSV files from `data/raw/olist/` and writes metrics, predictions, reports, and interpretations under `artifacts/`.
-- Dashboard: `streamlit run src/dashboard/app.py` validates uploaded CSV files, profiles them, displays executable recommendations, requires explicit approval before execution, delegates model tasks to `src/domains/ecommerce/tasks.py`, and shows generated metrics, grounded interpretations, result tables, and saved artifacts.
+- Dashboard: `streamlit run src/dashboard/app.py` validates uploaded CSV files, profiles them, displays executable recommendations, requires explicit approval before execution, delegates model tasks to `src/domains/ecommerce/tasks.py`, and shows generated metrics, grounded interpretations, 1,000-row result previews, and saved artifacts.
 - Tests: `python -m pytest -q` runs the full suite, including end-to-end integration coverage.
 
 ## Critical Boundaries
