@@ -10,6 +10,7 @@ from .contracts import (
     ExecutionStatus,
 )
 from .executor import execute_application
+from .interpretation import build_application_interpretation
 
 __all__ = [
     "APPLICATION_SPECS",
@@ -17,6 +18,7 @@ __all__ = [
     "ApplicationCategory",
     "ApplicationSpec",
     "ApplicationStatus",
+    "build_application_interpretation",
     "CompatibilityResult",
     "ExecutionResult",
     "ExecutionStatus",

@@ -1,6 +1,6 @@
 # MarketMind Architecture
 
-> **Status:** The approved layered architecture is implemented for milestones 1–14 and Olist isolation (15). Real-dataset integration validation remains pending. Concrete module ownership below reflects the current code, not only the target design.
+> **Status:** The approved layered architecture is implemented for milestones 1–14 and Olist isolation (15), with the current Application Intelligence and Analytical Quality Improvement workstream integrated into applications, dashboard presentation, and GenAI validation. Real-dataset integration validation remains pending. Concrete module ownership below reflects the current code, not only the target design.
 
 MarketMind is a local Python application organized into layered modules. Generic data work is separated from predefined applications, Groq explanation logic, presentation, and optional legacy domain implementations.
 
@@ -17,8 +17,8 @@ flowchart TD
     APP --> G[Hard eligibility gates]
     G --> AU{User approved<br/>application?}
     AU -- No --> H[Hold: no execution or training]
-    AU -- Yes --> M[src/models<br/>reusable algorithms and evaluation]
-    M --> R[Results, metrics, predictions, limitations]
+    AU -- Yes --> M[src/applications/executor.py<br/>predefined scikit-learn execution]
+    M --> R[Results, metrics, deterministic interpretation, limitations]
     R --> ART[artifacts/]
 
     F --> GEN[src/genai<br/>structured JSON schemas, grounding,<br/>validation, deterministic fallback]
@@ -72,10 +72,10 @@ market-mind/
 | `src/core/` | Configuration, generic orchestration, registries, approval-gated pipelines, and artifacts. |
 | `src/data/` | CSV/XLSX ingestion, validation, schema inference, semantic role inference, quality assessment, cleaning, and SQLite storage. No domain-specific column names or business rules belong here. |
 | `src/analysis/` | EDA, statistics, correlations, outliers, trends, and deterministic findings. |
-| `src/applications/` | Predefined analytical/ML application catalogue, input/output contracts, deterministic compatibility scoring, hard eligibility gates, and execution boundary. |
+| `src/applications/` | Predefined analytical/ML application catalogue, truthful metadata, input/output contracts, deterministic compatibility scoring with warnings and fingerprints, hard eligibility gates, predefined execution, and deterministic interpretation. |
 | `src/models/` | Retained reusable algorithms and evaluation helpers from the prior scope. No dataset-specific defaults belong in generic model modules; the current generic executor uses scikit-learn directly. |
-| `src/genai/` | Groq client configuration, structured JSON schemas, prompt construction, validation, grounding, and deterministic fallback. |
-| `src/dashboard/` | Streamlit interface with three product sections plus a grounded-assistant tab. Presentation and approval UI only; no business logic. |
+| `src/genai/` | Groq client configuration, structured JSON schemas, prompt construction, validation, grounding with id checks, explicit model gating, and deterministic fallback. |
+| `src/dashboard/` | Streamlit interface with three product sections plus a grounded-assistant tab. Presentation helpers and approval UI only; no business logic. |
 | `src/domains/` | Optional legacy/example domain implementations. Olist and banking remain here but are not required by default workflows. |
 | `tests/` | Pytest tests for every major module and integration boundary. |
 | `docs/` | Architecture, execution flow, development log, milestone details, application contracts, Groq integration, cleaning policy, dataset policy, and portfolio material. |
@@ -103,17 +103,19 @@ market-mind/
 | `src/data/synthetic.py` | Reproducible clean/problematic dataset generator for six scenarios. | Validation script and tests. | CSV/XLSX files under ignored `data/integration/` with metadata. |
 | `src/analysis/dataset_eda.py` | `run_eda()`, `EDAResult`, `Finding`, deterministic summaries, correlations, outliers, trends. | `DatasetManager.analyze()`, tests. | EDA dicts, findings, and Plotly JSON consumed by dashboard and Groq context. |
 | `src/analysis/visualizations.py` | Plotly JSON for numeric distributions, categorical counts, and datetime trends. | `dataset_eda.py`. | Figure JSON strings stored in `EDAResult.plots`. |
-| `src/applications/contracts.py` | Pydantic contracts for specs, compatibility, approval, and execution. | Catalogue, compatibility, executor, dashboard. | Typed application and execution objects. |
-| `src/applications/catalogue.py` | The 16 `APPLICATION_SPECS` and lookup helpers. | Compatibility, executor, dashboard. | Canonical application IDs, gates, metrics, limitations. |
-| `src/applications/compatibility.py` | `score_compatibility()` and `rank_applications()`. | Dashboard and executor. | Deterministic status, score, reasons, missing/confirmation lists. Never uses Groq. |
-| `src/applications/executor.py` | `execute_application()` and predefined scikit-learn implementations. | Dashboard after explicit approval. | `ExecutionResult` metrics/artifacts/messages; blocked or error results when gates fail. |
+| `src/applications/contracts.py` | Pydantic contracts for specs, compatibility, approval, and execution. | Catalogue, compatibility, executor, dashboard. | Typed objects with implementation status, algorithm, baseline, input roles, output artifacts, warnings, fingerprint, and interpretation fields. |
+| `src/applications/catalogue.py` | The 16 `APPLICATION_SPECS` and lookup helpers. | Compatibility, executor, dashboard. | Canonical IDs, gates, metrics, limitations, truthful metadata, and `implementation_summary()`. |
+| `src/applications/compatibility.py` | `score_compatibility()`, `rank_applications()`, `compatibility_fingerprint()`, and `refresh_compatibility()`. | Dashboard and executor. | Deterministic status, score, reasons, warnings, fingerprint, missing/confirmation lists; executor recomputes status from the current dataset and never trusts caller-supplied scores. Never uses Groq. |
+| `src/applications/interpretation.py` | `build_application_interpretation()` from computed execution outputs. | Executor via `_result()`. | Structured `ExecutionResult.interpretation` with headline, points, metric rows, warnings, limitations, and artifact keys. |
+| `src/applications/executor.py` | `execute_application()` and predefined scikit-learn implementations. | Dashboard after explicit approval. | `ExecutionResult` metrics/artifacts/messages/interpretation; blocked or error results when gates fail. |
 | `src/genai/schemas.py` | Pydantic schemas for intent, recommendations, explanations, and assistant responses. | Client, service, validation, dashboard. | Structured JSON contracts. |
-| `src/genai/client.py` | Groq environment loading and `GroqClient.complete_json()` approval gates. | `GenAIService`. | JSON object or `GroqUnavailableError`; no call by default. |
+| `src/genai/client.py` | Groq environment loading and `GroqClient.complete_json()` approval gates. | `GenAIService`. | JSON object or `GroqUnavailableError`; no call by default; blank or mismatched approved model is rejected. |
 | `src/genai/prompts.py` | `sanitize_context()`, artifact loading, system/user/interpretation prompts. | `GenAIService`. | Row-excluded prompt context and strict instructions. |
-| `src/genai/validation.py` | `parse_model_json()` and `validate_grounding()`. | `GenAIService`. | Pydantic response or rejection; grounding issues. |
-| `src/genai/fallback.py` | Deterministic intent, recommendations, and explanation. | `GenAIService`. | Fallback responses when live mode is off or rejected. |
+| `src/genai/validation.py` | `parse_model_json()` and `validate_grounding()`. | `GenAIService`. | Pydantic response or rejection; grounding issues including unknown recommendation/finding ids. |
+| `src/genai/fallback.py` | Deterministic intent, recommendations, and explanation. | `GenAIService`. | Fallback responses with computed reasons/warnings when live mode is off or rejected. |
 | `src/genai/service.py` | `GenAIService.ask()` orchestration. | Dashboard assistant tab. | `AssistantResponse` in `live` or `fallback` mode with sources and warnings. |
 | `src/dashboard/app.py` | Streamlit upload, three product tabs, assistant tab, approval controls, result display, downloads. | User via `streamlit run src/dashboard/app.py`. | Calls core/data/analysis/application/GenAI functions; writes local artifacts. |
+| `src/dashboard/presentation.py` | `compatibility_options()`, `compatibility_sections()`, `interpretation_lines()`, and `result_artifact_names()`. | Dashboard application tab. | Status/score labels, compatibility sections, contract/limitations/warnings display, and deterministic interpretation lines. |
 | `src/models/` | Historical reusable model helpers from the prior scope. | Legacy `src/domains/ecommerce/legacy_application.py` and `src/domains/ecommerce/tasks.py`. | Not part of the current generic executor path. |
 | `src/domains/` | Optional Olist/ecommerce and banking adapters. | Legacy regression/demo paths only. | Isolated examples; never required by default workflows. |
 
@@ -126,20 +128,22 @@ For every new module, documentation or module-level explanation must state what 
 | `src/core/` | Configuration, dataset identifiers, user approval state, registered components | Orchestrated pipeline state and artifact references | Dashboard, tests | Config, registries, artifact helpers | Analysis, applications, dashboard |
 | `src/data/` | One CSV or XLSX upload, or generated local validation data | Validated frames, schema, roles, quality report, cleaned frame, SQLite records | Core orchestration, integration harness, dashboard | Pandas, openpyxl, SQLite | `src/analysis/` and `src/core/` artifacts |
 | `src/analysis/` | Validated/cleaned frames, schema and roles | Statistics, plots, relationships, trends, outliers, deterministic findings | Core orchestration | Data contracts, Plotly, Pandas/NumPy | Findings, `src/genai/`, dashboard, exports |
-| `src/applications/` | Frame, roles, quality, schema, catalogue contracts | Compatibility results, hard gate decisions, approved execution requests | Dashboard | Application contracts, deterministic rule engine, scikit-learn | Result artifacts and grounded interpretation |
+| `src/applications/` | Frame, roles, quality, schema, catalogue contracts, stale compatibility results | Compatibility results with warnings/fingerprints, hard gate decisions, approved execution results with deterministic interpretation | Dashboard | Application contracts, deterministic rule engine, scikit-learn | Result artifacts, dashboard result view, optional GenAI context |
 | `src/models/` | Legacy prepared features and confirmed targets from prior workflows | Legacy models, metrics, predictions | Legacy workflow and Olist tasks | Scikit-learn, evaluation helpers | Historical artifacts only; not the generic executor path |
 | `src/genai/` | Schema, profiles, summaries, findings, compatibility results, metric artifacts | Validated structured JSON or deterministic fallback explanation | Dashboard | Pydantic, Groq SDK when enabled | Dashboard and interpretation artifacts |
-| `src/dashboard/` | User uploads, confirmations, approvals, artifact paths | Views and approved execution requests | User via Streamlit | Core, data, analysis, applications, genai | User, local artifacts |
+| `src/dashboard/` | User uploads, confirmations, approvals, artifact paths, compatibility/execution results | Views and approved execution requests | User via Streamlit | Core, data, analysis, applications, genai, presentation helpers | User, local artifacts |
 | `src/domains/` | Optional legacy domain inputs | Legacy/example rules and demonstration outputs | Optional regression/demo paths only | Generic primitives | Isolated examples; never required by default path |
 
 ## 6. Ownership constraints
 
 - Generic modules in `src/core/` and `src/data/` must not contain Olist filenames, Olist columns, banking columns, or domain business rules.
 - `src/analysis/` must derive findings from computed artifacts only.
-- `src/applications/` owns catalogue contracts and deterministic compatibility scoring. Scores must never be requested from or accepted from Groq.
+- `src/applications/` owns catalogue contracts, truthful implementation metadata, deterministic compatibility scoring, warnings, fingerprints, and result interpretations. Scores must never be requested from or accepted from Groq.
+- Stale caller-supplied compatibility is recomputed before approval gates are enforced.
 - Supervised targets and relevant features require explicit user confirmation before execution.
 - Forecasting requires a confirmed datetime column and numeric target, and uses time-based validation only.
-- `src/genai/` must not perform agents, tool calling, function calling, dynamic code generation, dataset execution, feasibility decisions, metric generation, or ungrounded claims.
+- `src/genai/` must not perform agents, tool calling, function calling, dynamic code generation, dataset execution, feasibility decisions, metric generation, or ungrounded claims. Live calls require an explicitly approved model.
+- Dashboard presentation helpers must display only contract/computed values and must not bypass approval gates.
 - The dashboard must not bypass approval gates.
 - Olist and banking rules stay isolated in `src/domains/` and are not part of the generic contract.
 
@@ -155,4 +159,4 @@ Olist is an optional historical example:
 
 ## 8. Current status
 
-Implementation covers milestones 1–14 and Olist isolation (15). Milestone 16 synthetic pipeline validation is complete through `src/data/synthetic.py`, `src/core/integration.py`, and `scripts/generate_synthetic_datasets.py`; real-data integration validation remains pending because no owner-supplied or explicitly approved real datasets were provided. Milestone 17 documentation is in progress. No real-dataset integration or performance result is claimed here.
+Implementation covers milestones 1–14 and Olist isolation (15). Milestone 16 synthetic pipeline validation is complete through `src/data/synthetic.py`, `src/core/integration.py`, and `scripts/generate_synthetic_datasets.py`; real-data integration validation remains pending because no owner-supplied or explicitly approved real datasets were provided. The current Application Intelligence and Analytical Quality Improvement workstream adds catalog metadata, compatibility warnings/fingerprint refresh, stronger baseline and diagnostic output, deterministic execution interpretation, dashboard presentation helpers, and GenAI id/model hardening. Milestone 17 documentation is in progress. No real-dataset integration or performance result is claimed here, and no live Groq call has been made.

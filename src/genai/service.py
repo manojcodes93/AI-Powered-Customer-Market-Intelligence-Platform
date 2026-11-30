@@ -19,6 +19,7 @@ from src.genai.schemas import (
     ExplanationResponse,
     IntentName,
     IntentResponse,
+    RecommendationItem,
     RecommendationResponse,
 )
 from src.genai.validation import parse_model_json, validate_grounding
@@ -160,8 +161,27 @@ class GenAIService:
                     recommendation_response, recommendation_context
                 ).is_grounded:
                     raise ValueError("Ungrounded recommendation response.")
+                trusted = {
+                    item.application_id: item
+                    for item in deterministic_recommendations(
+                        compatibility_results or []
+                    ).recommendations
+                }
+                recommendations = []
+                for item in recommendation_response.recommendations:
+                    deterministic_item = trusted.get(str(item.application_id))
+                    if deterministic_item is None:
+                        continue
+                    recommendations.append(
+                        RecommendationItem(
+                            application_id=deterministic_item.application_id,
+                            reason=f"{deterministic_item.reason} {item.reason}".strip(),
+                            confidence=deterministic_item.confidence,
+                        )
+                    )
+                if not recommendations:
+                    recommendations = list(trusted.values())
                 answer = "Live recommendations are based on computed compatibility results."
-                recommendations = recommendation_response.recommendations
             elif intent.intent == IntentName.EXPLAIN_FINDING:
                 if finding is None:
                     raise ValueError("Finding is required for an explanation.")

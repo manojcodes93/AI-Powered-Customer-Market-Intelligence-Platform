@@ -152,7 +152,10 @@ def test_text_gate_requires_string_like_columns():
     with_text = pd.DataFrame(
         {
             "label": ["a", "b"] * 10,
-            "review_text": ["a long customer review with several words"] * 20,
+                "review_text": [
+                    f"customer review number {index} with several distinct words"
+                    for index in range(20)
+                ],
         }
     )
     text_roles = confirm_roles(

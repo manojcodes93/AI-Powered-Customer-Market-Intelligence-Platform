@@ -155,6 +155,47 @@ def test_live_recommendations_are_grounded_and_sanitized():
     assert all(ROW_TOKEN not in call[2] for call in client.calls)
 
 
+def test_live_recommendation_confidence_cannot_come_from_llm():
+    compatibility_results = [
+        {
+            "application_id": "classification",
+            "status": "READY",
+            "score": 0.91,
+        }
+    ]
+    client = RecordingClient(
+        {
+            "IntentResponse": _intent(
+                IntentName.RECOMMEND_APPLICATIONS,
+                "Recommend an application.",
+            ),
+            "RecommendationResponse": {
+                "recommendations": [
+                    {
+                        "application_id": "classification",
+                        "reason": "Invented confidence.",
+                        "confidence": 0.99,
+                    }
+                ]
+            },
+        }
+    )
+    service = GenAIService(client)
+
+    response = service.ask(
+        "Recommend an application",
+        CONTEXT,
+        compatibility_results=compatibility_results,
+        allow_live=True,
+    )
+
+    assert response.mode == "fallback"
+    assert [item.application_id for item in response.recommendations] == [
+        "classification"
+    ]
+    assert response.recommendations[0].confidence == 0.91
+
+
 def test_live_explanation_uses_finding_context_without_raw_rows():
     finding = {
         "id": "dataset_shape",

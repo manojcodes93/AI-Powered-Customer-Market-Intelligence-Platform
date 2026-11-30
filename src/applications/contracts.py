@@ -42,6 +42,7 @@ class ApplicationSpec(BaseModel):
     category: ApplicationCategory
     purpose: str
     min_rows: int = 10
+    min_columns: int = 0
     min_numeric_features: int = 0
     min_text_columns: int = 0
     requires_target: bool = False
@@ -52,7 +53,11 @@ class ApplicationSpec(BaseModel):
     is_model_based: bool = False
     metrics: list[str] = []
     limitations: list[str] = []
-    implementation_status: Literal["implemented", "placeholder"] = "implemented"
+    implementation_status: Literal["implemented", "partial", "placeholder"] = "implemented"
+    algorithm: str = ""
+    baseline_strategy: str = ""
+    input_roles: list[str] = []
+    output_artifacts: list[str] = []
     execution_note: str = ""
 
 
@@ -65,6 +70,8 @@ class CompatibilityResult(BaseModel):
     reasons: list[str] = []
     missing: list[str] = []
     needs_confirmation: list[str] = []
+    warnings: list[str] = []
+    fingerprint: str = ""
 
 
 class ApplicationApproval(BaseModel):
@@ -84,3 +91,4 @@ class ExecutionResult(BaseModel):
     metrics: dict[str, Any] = {}
     artifacts: dict[str, Any] = {}
     messages: list[str] = []
+    interpretation: dict[str, Any] = {}

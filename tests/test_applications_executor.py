@@ -175,7 +175,7 @@ def test_classification_adds_binary_metrics_and_expected_artifacts():
     assert splits["train_rows"] + splits["test_rows"] == splits["total_rows"]
 
 
-def test_unknown_application_raises_and_runtime_errors_return_error():
+def test_unknown_application_raises_and_runtime_errors_return_error(monkeypatch):
     frame = _classification_frame()
     roles = _classification_roles(frame)
 
@@ -190,11 +190,19 @@ def test_unknown_application_raises_and_runtime_errors_return_error():
         status=ApplicationStatus.READY,
         score=1.0,
     )
-    result = execute_application(
+    blocked = execute_application(
         "classification", single_class, roles, _approved(), compatibility=forced
     )
-    assert result.status is ExecutionStatus.ERROR
-    assert result.messages
+    assert blocked.status is ExecutionStatus.BLOCKED
+    assert blocked.messages
+
+    def fail(*args, **kwargs):
+        raise RuntimeError("controlled failure")
+
+    monkeypatch.setattr(executor_module, "_run_classification", fail)
+    errored = execute_application("classification", frame, roles, _approved())
+    assert errored.status is ExecutionStatus.ERROR
+    assert any("controlled failure" in message for message in errored.messages)
 
 
 def test_regression_segmentation_and_anomaly_execute_with_approved_roles():

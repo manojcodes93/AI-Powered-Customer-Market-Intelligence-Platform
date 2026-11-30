@@ -1,6 +1,6 @@
 # MarketMind Milestone Plan
 
-> **Status:** Milestones 1–14 and Olist isolation (15) are implemented in the current codebase. Milestone 16 synthetic pipeline validation is complete on 24 owner-approved locally generated datasets; real-data integration validation remains pending. Milestone 17 documentation/checkpoint work is in progress. Synthetic results validate mechanics only and are not evidence of real-world model performance.
+> **Status:** Milestones 1–14 and Olist isolation (15) were implemented in the current codebase. The Application Intelligence and Analytical Quality Improvement workstream was implemented and verified with synthetic/mocked tests. Milestone 16 synthetic pipeline validation was completed on 24 owner-approved locally generated datasets; real-data integration validation remains pending. Milestone 17 documentation/checkpoint work was completed, and the Git checkpoint awaited owner confirmation. Synthetic results validate mechanics only and are not evidence of real-world model performance.
 
 Sequential progress through approved milestones is pre-authorized. Major checkpoints still require the owner-defined stop/report/propose/wait workflow before Git operations.
 
@@ -24,7 +24,16 @@ Sequential progress through approved milestones is pre-authorized. Major checkpo
 | 14 — CSV, HTML, and JSON exports | **Implemented** — `src/core/exports.py` and dashboard download buttons. |
 | 15 — Olist isolation | **Implemented** — legacy logic remains under `src/domains/`; generic path has no Olist dependency. |
 | 16 — Integration testing with structurally different real datasets | **Synthetic validation complete** — 24 approved local CSV/XLSX datasets, 0 issues; real-data validation pending. |
-| 17 — Final documentation and checkpoint | **In progress** — docs are being aligned with current code; Git checkpoint awaits owner confirmation. |
+| 17 — Final documentation and checkpoint | **Completed** — docs were aligned with current code; Git checkpoint awaits owner confirmation. |
+| Current workstream — Application Intelligence and Analytical Quality Improvement | **Implemented and verified synthetically** — truthful metadata, compatibility warnings/fingerprints, stronger baselines and diagnostics, deterministic interpretations, dashboard presentation, and GenAI hardening. |
+
+## Current milestone: Application Intelligence and Analytical Quality Improvement
+
+- **Objective:** Improve the truthfulness, diagnostic depth, and explainability of application recommendations and results without changing the approved architecture.
+- **Completed work:** Application contracts and catalogue metadata for all 16 ids; compatibility warnings, `min_columns` gate, and fingerprint refresh; executor analytical improvements and deterministic interpretation on every result; dashboard presentation helpers; explicit-approved-model and context-id validation in the optional Groq path.
+- **Tests:** Added `tests/test_applications_analytical_validation.py`, `tests/test_applications_interpretation.py`, `tests/test_applications_compatibility_intelligence.py`, and `tests/test_dashboard_presentation.py`; updated existing executor and compatibility tests.
+- **Verification:** Full suite `304 passed, 7 warnings`; integration subset `26 passed, 1 warning`; synthetic script `24 generated, 24 validated, 0 issues`.
+- **Limitations:** Synthetic and mocked validation only; no real-world performance claim, no live Groq call, text theme discovery remains exploratory, and some applications may be `limited` on small datasets. No Git commit or push was made.
 
 ## Detailed milestones
 
@@ -72,9 +81,9 @@ Sequential progress through approved milestones is pre-authorized. Major checkpo
 ### 7. Application contracts, registry, deterministic compatibility scoring, hard gates — Implemented
 
 - **Objective:** Define the predefined catalogue and rule-based feasibility engine.
-- **Implementation evidence:** 16 specs in `src/applications/catalogue.py`; Pydantic contracts in `contracts.py`; Python-only scoring in `compatibility.py`.
-- **Tests:** `tests/test_applications_contracts.py`, `tests/test_applications_compatibility.py`.
-- **Acceptance:** Scores are feasibility indicators; hard gates override scores; no Groq-sourced scores.
+- **Implementation evidence:** 16 specs in `src/applications/catalogue.py`; Pydantic contracts in `contracts.py`; Python-only scoring in `compatibility.py` with warnings, `min_columns`, fingerprints, and stale-result refresh.
+- **Tests:** `tests/test_applications_contracts.py`, `tests/test_applications_compatibility.py`, and `tests/test_applications_compatibility_intelligence.py`.
+- **Acceptance:** Scores are feasibility indicators; hard gates override scores; warnings surface limitations; no Groq-sourced scores.
 
 ### 8. Groq foundation with structured schemas, mocked tests, deterministic fallback, no live calls — Implemented
 
@@ -93,30 +102,30 @@ Sequential progress through approved milestones is pre-authorized. Major checkpo
 ### 10. Generic application executor with separate ML approval — Implemented
 
 - **Objective:** Execute only explicitly approved catalogue applications.
-- **Implementation evidence:** `src/applications/executor.py::execute_application()` checks compatibility and all approval flags before training.
-- **Tests:** `tests/test_applications_executor.py`.
-- **Acceptance:** No automatic training on upload/cleaning; unsupported applications cannot execute.
+- **Implementation evidence:** `src/applications/executor.py::execute_application()` refreshes stale compatibility and checks all approval flags before training; every result receives deterministic interpretation from `src/applications/interpretation.py`.
+- **Tests:** `tests/test_applications_executor.py`, `tests/test_applications_interpretation.py`, and `tests/test_applications_analytical_validation.py`.
+- **Acceptance:** No automatic training on upload/cleaning; unsupported or stale-compatibility applications cannot execute.
 
 ### 11. Catalogue wave 1: core analysis and tabular/ML applications — Implemented
 
 - **Objective:** Implement data quality, statistical summaries, correlation, univariate/bivariate EDA, trends, outliers, classification, regression, segmentation, anomaly detection, forecasting, and churn analysis.
-- **Implementation evidence:** 14 non-text ids in `src/applications/catalogue.py` with implementations in `executor.py`. Forecasting uses chronological split only; classification/churn report binary metrics where applicable.
-- **Tests:** `tests/test_applications_compatibility.py`, `test_applications_contracts.py`, `test_applications_executor.py`, `test_applications_forecasting.py`.
-- **Acceptance:** Supervised targets/features confirmed; time-based forecasting; baselines and limitations reported. No real-dataset performance claim is made.
+- **Implementation evidence:** 14 non-text ids in `src/applications/catalogue.py` with implementations in `executor.py`. Current improvements include class weighting, stratified/duplicate-safe supervised preparation, ROC-AUC/PR-AUC, positive labels, per-class metrics, regression and naive baselines, residual summaries, segmentation k sweep/stability/inverse-scaled centers, lag-based chronological forecasting with MAPE accounting, datetime-gated trend slopes, bivariate associations, and IQR/MAD outliers.
+- **Tests:** `tests/test_applications_compatibility.py`, `test_applications_contracts.py`, `test_applications_executor.py`, `test_applications_forecasting.py`, and `test_applications_analytical_validation.py`.
+- **Acceptance:** Supervised targets/features confirmed; time-based forecasting; baselines and limitations reported. Synthetic validation only; no real-dataset performance claim is made.
 
 ### 12. Catalogue wave 2: text applications — Implemented
 
 - **Objective:** Add sentiment analysis, text classification, and text theme discovery.
-- **Implementation evidence:** Text ids use TF-IDF with logistic regression or KMeans in `executor.py`; theme discovery messages are explicitly exploratory.
-- **Tests:** `tests/test_applications_text.py`.
-- **Acceptance:** Labels require confirmation; theme discovery is labeled exploratory; no unapproved NLP stack additions.
+- **Implementation evidence:** Text ids use TF-IDF with class-weighted logistic regression or KMeans in `executor.py`; workflows normalize and deduplicate text, use `min_df` filtering/fallback, report AUC for binary labels, and add k-sweep/stability diagnostics for theme discovery. Theme discovery messages are explicitly exploratory.
+- **Tests:** `tests/test_applications_text.py` and `tests/test_applications_analytical_validation.py`.
+- **Acceptance:** Labels require confirmation; theme discovery is labeled exploratory; no unapproved NLP stack additions; small or duplicated text datasets may be `limited`.
 
 ### 13. Dataset-agnostic Streamlit dashboard with three product sections — Implemented
 
 - **Objective:** Expose the platform through `1. Data & Quality`, `2. Explore & Understand`, and `3. Applications & Results`, plus a `Grounded Assistant` tab.
-- **Implementation evidence:** `src/dashboard/app.py` calls `DatasetManager`, `rank_applications`, `execute_application`, and `GenAIService.ask()`.
-- **Tests:** Core flows are covered through orchestration/application tests; no separate real-dataset UI validation has been performed.
-- **Acceptance:** No domain-specific UI; approval boundaries visible and enforced in code.
+- **Implementation evidence:** `src/dashboard/app.py` calls `DatasetManager`, `rank_applications`, `execute_application`, and `GenAIService.ask()`. `src/dashboard/presentation.py` renders status, feasibility score, reasons, contract metadata, limitations, warnings, and deterministic interpretation.
+- **Tests:** `tests/test_dashboard_presentation.py` plus core flows through orchestration/application tests; no separate real-dataset UI validation has been performed.
+- **Acceptance:** No domain-specific UI; approval boundaries visible and enforced in code; result views distinguish computed interpretation from Groq output.
 
 ### 14. CSV, HTML, and JSON exports — Implemented
 

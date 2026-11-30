@@ -1,13 +1,23 @@
 # MarketMind Validation Results
 
 > [!WARNING]
-> **HISTORICAL ONLY — SUPERSEDED FOR THE NEW PLATFORM SCOPE.** All results below belong to the optional legacy Olist example from the superseded Olist-deep + banking-ready MVP. They are preserved for historical and regression context only and are **not validation results for the dataset-agnostic MarketMind platform** approved on 2026-11-30. Do not present these metrics as current platform performance. See `docs/DEVELOPMENT_LOG.md` for the pivot and `docs/TEST_DATASETS.md` for the pending real-dataset validation policy.
+> **HISTORICAL-ONLY SECTION BELOW.** The dataset inventory and measured-model results under “Historical dataset inventory and results” belong to the optional legacy Olist example from the superseded Olist-deep + banking-ready MVP. They are preserved for historical and regression context only and are **not validation results for the dataset-agnostic MarketMind platform** approved on 2026-11-30. Current synthetic/mocked verification sections are explicitly labeled. Do not present historical Olist metrics as current platform performance. See `docs/DEVELOPMENT_LOG.md` for the pivot and `docs/TEST_DATASETS.md` for the pending real-dataset validation policy.
+
+## Current milestone verification — Application Intelligence and Analytical Quality Improvement
+
+Verification for the current workstream was run locally with synthetic data and mocked/fallback GenAI paths only.
+
+- `python -m pytest -q`: **304 passed, 7 warnings**. The warnings are the external `anyio` `CallSpec2` deprecation and scikit-learn convergence warnings from tiny synthetic text-cluster tests.
+- `python -m pytest -q tests/test_core_integration.py tests/test_integration_edge_cases.py tests/test_integration_safety.py`: **26 passed, 1 warning**.
+- `python scripts/generate_synthetic_datasets.py`: **24 datasets generated, 24 validated, 0 issues**.
+- The current script run is not evidence of real-world model performance; no live Groq call was made and no real dataset was used.
+- No Git commit or push was made for this work.
 
 ## Synthetic integration validation — completed 2026-11-30
 
 The project owner explicitly approved locally generated synthetic datasets for pipeline and approval-gate validation. The validated run generated 24 local files: six structurally different scenarios, clean and problematic variants, in CSV and XLSX. Each dataset was run through ingestion, validation, schema and role inference, quality assessment, safe cleaning, destructive-approval reporting, EDA, deterministic findings, role confirmation, all 16 compatibility results, all 16 executor entries, deterministic fallback interpretation, and CSV/JSON/HTML exports.
 
-Actual run result:
+Earlier synthetic run result recorded at that milestone:
 
 - Datasets generated: `24`.
 - Datasets validated: `24`.

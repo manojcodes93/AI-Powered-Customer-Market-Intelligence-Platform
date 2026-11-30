@@ -7,11 +7,12 @@ import streamlit as st
 
 from src.applications.catalogue import get_application
 from src.applications.compatibility import rank_applications
-from src.applications.contracts import ApplicationApproval
+from src.applications.contracts import ApplicationApproval, ExecutionResult
 from src.applications.executor import execute_application
 from src.core.artifacts import save_json
 from src.core.exports import export_csv, export_html, export_json
 from src.core.orchestration import DatasetManager
+from src.dashboard.presentation import compatibility_options, compatibility_sections, interpretation_lines
 from src.genai.client import GroqClient
 from src.genai.schemas import AssistantResponse
 from src.genai.service import GenAIService
@@ -213,23 +214,31 @@ with applications_tab:
         quality=quality,
         roles=session.confirmed_roles,
     )
-    compatibility_dicts = [result.model_dump(mode="json") for result in compatibility_results]
-    options = {
-        f"{get_application(result.application_id).name} — {result.status.value} ({result.score:.0%})": result.application_id
-        for result in compatibility_results
-    }
+    options = compatibility_options(compatibility_results)
     selected_id = st.selectbox("Select an application", options=list(options)) if options else None
 
     if selected_id:
         selected_result = next(item for item in compatibility_results if item.application_id == selected_id)
         spec = get_application(selected_id)
-        st.markdown(f"**{spec.purpose}**")
-        st.caption(f"Status: {selected_result.status.value}. Score: {selected_result.score:.2f}")
-        st.write("Reasons: " + "; ".join(selected_result.reasons))
-        if selected_result.needs_confirmation:
-            st.warning("Needs confirmation: " + "; ".join(selected_result.needs_confirmation))
-        if selected_result.missing:
-            st.warning("Missing: " + "; ".join(selected_result.missing))
+        sections = compatibility_sections(selected_result)
+        st.markdown(f"**{spec.name}**")
+        for line in sections["overview"]:
+            st.caption(line)
+        with st.expander("Why this application fits", expanded=True):
+            for line in sections["reasons"]:
+                st.write(f"- {line}")
+        with st.expander("Contract and methodology"):
+            for line in sections["contract"]:
+                st.write(f"- {line}")
+        with st.expander("Limitations"):
+            for line in sections["limitations"]:
+                st.write(f"- {line}")
+        if sections["needs_confirmation"]:
+            st.warning("Needs confirmation: " + "; ".join(sections["needs_confirmation"]))
+        if sections["missing"]:
+            st.warning("Missing: " + "; ".join(sections["missing"]))
+        if sections["warnings"]:
+            st.warning("Analytical warnings: " + "; ".join(sections["warnings"]))
 
         st.subheader("Execution approval")
         application_approved = st.checkbox("Approve running this application")
@@ -263,11 +272,9 @@ with applications_tab:
     if last_execution:
         st.subheader("Last execution result")
         st.metric("Status", last_execution["status"])
-        for message in last_execution.get("messages", []):
-            st.caption(message)
-        for key, value in last_execution.get("metrics", {}).items():
-            if isinstance(value, (int, float)) and not isinstance(value, bool):
-                st.metric(key, f"{value:.4f}")
+        execution_result = ExecutionResult.model_validate(last_execution)
+        for line in interpretation_lines(execution_result):
+            st.caption(line)
         with st.expander("Metrics and artifacts"):
             st.json(last_execution)
         export_button("Export execution JSON", last_execution, "application_result.json", "application/json")
@@ -299,8 +306,12 @@ with assistant_tab:
     question = st.chat_input("Ask about the computed profile, findings, or applications")
     if question:
         st.session_state.assistant_messages.append({"role": "user", "content": question})
-        client = GroqClient(approved_model=approved_model or None) if allow_live else None
+        live_allowed = allow_live and bool(approved_model.strip())
+        client = GroqClient(approved_model=approved_model) if live_allowed else None
         service = GenAIService(client)
+        compatibility_dicts = [
+            result.model_dump(mode="json") for result in compatibility_results
+        ]
         context = manager.context()
         context["compatibility_results"] = compatibility_dicts
         response: AssistantResponse = service.ask(
@@ -308,7 +319,7 @@ with assistant_tab:
             context,
             compatibility_results=compatibility_dicts,
             finding=selected_finding,
-            allow_live=allow_live,
+            allow_live=live_allowed,
         )
         st.session_state.assistant_messages.append({"role": "assistant", "content": response.answer})
         st.session_state.assistant_messages.append({"role": "assistant", "content": f"Mode: {response.mode}; Sources: {', '.join(response.sources)}"})

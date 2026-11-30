@@ -93,7 +93,7 @@ def deterministic_recommendations(
     compatibility_results: list[dict[str, Any]],
 ) -> RecommendationResponse:
     """Rank eligible applications using supplied deterministic scores only."""
-    eligible: list[tuple[float, str, str]] = []
+    eligible: list[tuple[float, str, str, list[str]]] = []
     for result in compatibility_results or []:
         if not isinstance(result, Mapping):
             continue
@@ -110,16 +110,24 @@ def deterministic_recommendations(
         except (TypeError, ValueError):
             score = 0.0
         score = max(0.0, min(1.0, score))
-        eligible.append((score, application_id, status))
+        evidence: list[str] = []
+        for key in ("reasons", "warnings"):
+            values = result.get(key)
+            if isinstance(values, (list, tuple)):
+                evidence.extend(str(value) for value in values[:2])
+        eligible.append((score, application_id, status, evidence))
 
     eligible.sort(key=lambda item: (-item[0], item[1]))
     recommendations = [
         RecommendationItem(
             application_id=application_id,
-            reason=f"Status {status} with compatibility score {score:.4f}.",
+            reason=(
+                f"Status {status} with compatibility score {score:.4f}. "
+                + " ".join(evidence)
+            ).strip(),
             confidence=score,
         )
-        for score, application_id, status in eligible[:5]
+        for score, application_id, status, evidence in eligible[:5]
     ]
     return RecommendationResponse(recommendations=recommendations)
 

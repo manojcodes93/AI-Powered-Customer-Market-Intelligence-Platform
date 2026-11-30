@@ -95,6 +95,8 @@ class GroqClient:
         """Request one JSON object from Groq after all approval gates pass."""
         if not allow_live:
             raise GroqUnavailableError("Live Groq calls are disabled.")
+        if self.approved_model is None or not str(self.approved_model).strip():
+            raise GroqUnavailableError("An explicitly approved Groq model is required.")
         if self.approved_model is not None and self.approved_model != getattr(
             self.config, "model", None
         ):

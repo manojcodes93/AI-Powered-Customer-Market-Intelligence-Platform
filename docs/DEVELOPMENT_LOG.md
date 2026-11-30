@@ -232,7 +232,7 @@ Known limitations:
 - `validate_grounding()` is a conservative token/number heuristic: it can reject valid prose and cannot prove every textual claim.
 - The current generic executor uses scikit-learn directly; legacy `src/models/` helpers are not part of that path.
 - Cleaning reports record actual changes after execution; they do not include a pre-approval quality-impact estimate or approval id.
-- The dashboard asks for an approved model for live Groq use, but `GroqClient` only enforces model equality when an `approved_model` is supplied; a blank input passes `None`.
+- Earlier implementation note: the dashboard originally allowed a blank approved-model input to pass `None`. This was later hardened; the current workstream requires a nonblank explicitly approved model before a live call (see the current-milestone entry below).
 - No Git commit or push was performed as part of this implementation/documentation update.
 
 ### Synthetic dataset generation and integration validation (2026-11-30)
@@ -269,3 +269,36 @@ Known limitations:
 - No live Groq call was made or authorized.
 - Real-data integration validation remains pending.
 - Git operations for this milestone have not been performed; checkpoint reporting and explicit owner confirmation are still required.
+
+### Current milestone: Application Intelligence and Analytical Quality Improvement
+
+The current workstream improved analytical truthfulness and usability across the catalogue, compatibility engine, executor, results, dashboard, and optional GenAI path. It does not change the approved architecture or add an external service.
+
+Completed changes:
+
+- Contracts and catalogue now expose truthful metadata for all 16 applications: `implementation_status`, `algorithm`, `baseline_strategy`, `input_roles`, `output_artifacts`, and `execution_note` where applicable.
+- Compatibility now returns role-specific warnings for missing features/targets, class imbalance, small minority classes, high target cardinality, constant numeric columns, few distinct time periods, short or duplicated text, and missing-heavy columns. `min_columns` is a hard gate, and a deterministic fingerprint triggers `refresh_compatibility()` so stale caller-supplied results cannot bypass gates.
+- Execution improvements include class-weighted logistic regression for classification, churn, sentiment, and text classification; stratified splits where valid; duplicate removal; ROC-AUC and PR-AUC; deterministic positive labels; per-class metrics; majority-class baselines; regression baseline RMSE/R² and residual summaries; segmentation k sweeps, seed stability, and inverse-scaled centers; forecasting lag features, chronological splits, naive baselines, and explicit MAPE row accounting; trend datetime gating and period slopes; bivariate numeric/categorical associations; and outlier IQR bounds with MAD fallback.
+- Text workflows add normalization, exact duplicate removal, `min_df` filtering/fallback, class weighting, AUC metrics where applicable, and exploratory theme diagnostics.
+- Every execution result now carries a deterministic interpretation built from computed metrics, artifacts, messages, and contract metadata. The dashboard renders that interpretation through presentation helpers.
+- Dashboard application selection now shows status, feasibility score, reasons, missing items, confirmation needs, contract details, limitations, warnings, and execution interpretation.
+- GenAI hardening requires an explicitly approved, nonblank Groq model for live calls; validates recommendation and finding ids against supplied context; rejects ineligible recommendations and LLM-invented confidence values; rebuilds live recommendations with deterministic scores; and includes computed reasons/warnings in fallback recommendations.
+
+Tests added or updated:
+
+- New: `tests/test_applications_analytical_validation.py`, `tests/test_applications_interpretation.py`, `tests/test_applications_compatibility_intelligence.py`, `tests/test_dashboard_presentation.py`.
+- Updated: existing executor and compatibility tests.
+
+Verification actually run:
+
+- `python -m pytest -q`: **304 passed, 7 warnings**. The warnings are the external `anyio` `CallSpec2` deprecation and scikit-learn convergence warnings from tiny synthetic text-cluster tests.
+- `python -m pytest -q tests/test_core_integration.py tests/test_integration_edge_cases.py tests/test_integration_safety.py`: **26 passed, 1 warning**.
+- `python scripts/generate_synthetic_datasets.py`: **24 datasets generated, 24 validated, 0 issues**.
+
+Known limitations:
+
+- Validation is synthetic and mocked only; no real-world or real-dataset performance is claimed.
+- No live Groq call was made or authorized, and no external-model result is claimed.
+- Text theme discovery remains exploratory, not a source of confirmed labels.
+- Some applications may be `limited` on small, low-variance, imbalanced, duplicated, or short-text datasets; warnings are surfaced rather than hidden.
+- No Git commit or push was made for this work.

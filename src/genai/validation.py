@@ -12,7 +12,7 @@ from typing import Any
 
 from pydantic import BaseModel
 
-from src.genai.schemas import IntentName
+from src.genai.schemas import ExplanationResponse, IntentName, RecommendationResponse
 
 _COLUMN_TOKEN_PATTERN = re.compile(r"\b[A-Za-z_][A-Za-z0-9_]*\b")
 _NUMBER_TOKEN_PATTERN = re.compile(
@@ -175,6 +175,67 @@ def _collect_allowed_identifiers(context: Mapping[str, Any]) -> set[str]:
     return allowed
 
 
+def _collect_allowed_application_ids(context: Mapping[str, Any]) -> set[str]:
+    allowed: set[str] = set()
+    for key in ("compatibility_results", "recommendations", "applications"):
+        value = context.get(key)
+        candidates: list[Any]
+        if isinstance(value, Mapping):
+            candidates = [value]
+        elif isinstance(value, (list, tuple)):
+            candidates = list(value)
+        else:
+            candidates = []
+        for item in candidates:
+            if not isinstance(item, Mapping):
+                continue
+            for field in ("application_id", "id"):
+                if item.get(field) is not None:
+                    allowed.add(str(item[field]))
+    return allowed
+
+
+def _collect_compatibility_scores(context: Mapping[str, Any]) -> dict[str, float]:
+    scores: dict[str, float] = {}
+    values = context.get("compatibility_results", [])
+    if not isinstance(values, (list, tuple)):
+        return scores
+    for item in values:
+        if not isinstance(item, Mapping):
+            continue
+        application_id = item.get("application_id") or item.get("id")
+        if application_id is None:
+            continue
+        try:
+            scores[str(application_id)] = float(item.get("score", 0.0))
+        except (TypeError, ValueError):
+            continue
+    return scores
+
+
+def _collect_eligible_application_ids(context: Mapping[str, Any]) -> set[str]:
+    eligible: set[str] = set()
+    values = context.get("compatibility_results", [])
+    if not isinstance(values, (list, tuple)):
+        return eligible
+    for item in values:
+        if not isinstance(item, Mapping):
+            continue
+        application_id = item.get("application_id") or item.get("id")
+        status = str(getattr(item.get("status"), "value", item.get("status", ""))).lower()
+        if application_id is not None and status in {"ready", "limited"}:
+            eligible.add(str(application_id))
+    return eligible
+
+
+def _collect_allowed_finding_ids(context: Mapping[str, Any]) -> set[str]:
+    allowed = _collect_allowed_identifiers(context)
+    finding = context.get("finding")
+    if isinstance(finding, Mapping) and finding.get("id") is not None:
+        allowed.add(str(finding["id"]))
+    return allowed
+
+
 def _collect_allowed_metric_keys(context: Mapping[str, Any]) -> set[str]:
     allowed = set(_GENERIC_METRIC_KEYS)
     eda = context.get("eda")
@@ -240,6 +301,10 @@ def validate_grounding(response: BaseModel, context: dict[str, Any]) -> Groundin
     allowed_columns = _collect_allowed_columns(context)
     allowed_metric_keys = _collect_allowed_metric_keys(context)
     allowed_identifiers = _collect_allowed_identifiers(context)
+    allowed_application_ids = _collect_allowed_application_ids(context)
+    eligible_application_ids = _collect_eligible_application_ids(context)
+    compatibility_scores = _collect_compatibility_scores(context)
+    allowed_finding_ids = _collect_allowed_finding_ids(context)
     allowed_words = {
         value.lower()
         for value in (
@@ -259,5 +324,35 @@ def validate_grounding(response: BaseModel, context: dict[str, Any]) -> Groundin
             if _number_is_allowed(token, number_tokens, number_values):
                 continue
             issues.append(f"Response contains unsupported numeric value: {token}.")
+
+    if isinstance(response, RecommendationResponse):
+        for item in response.recommendations:
+            application_id = str(item.application_id)
+            if application_id not in allowed_application_ids:
+                issues.append(
+                    f"Response recommends unknown application: {item.application_id}."
+                )
+            elif application_id not in eligible_application_ids:
+                issues.append(
+                    f"Response recommends ineligible application: {item.application_id}."
+                )
+            expected_score = compatibility_scores.get(application_id)
+            if expected_score is None:
+                issues.append(
+                    f"Response recommendation has no computed score: {item.application_id}."
+                )
+            elif not math.isclose(
+                float(item.confidence), expected_score, rel_tol=1e-9, abs_tol=1e-9
+            ):
+                issues.append(
+                    "Response confidence does not match the deterministic score for "
+                    f"{item.application_id}."
+                )
+    if isinstance(response, ExplanationResponse):
+        if (
+            response.finding_id is not None
+            and str(response.finding_id) not in allowed_finding_ids
+        ):
+            issues.append(f"Response references unknown finding: {response.finding_id}.")
 
     return GroundingResult(is_grounded=not issues, issues=sorted(set(issues)))

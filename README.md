@@ -1,6 +1,6 @@
 # MarketMind
 
-> **Status:** The dataset-agnostic platform core is implemented through milestones 1–14, with Olist isolation implemented under milestone 15. Real-dataset integration validation is still pending owner-supplied or explicitly approved datasets. Groq is optional and disabled by default; the application works without it.
+> **Status:** The dataset-agnostic platform core is implemented through milestones 1–14, with Olist isolation implemented under milestone 15 and the current Application Intelligence and Analytical Quality Improvement workstream in place. Real-dataset integration validation is still pending owner-supplied or explicitly approved datasets. Groq is optional and disabled by default; the application works without it.
 
 MarketMind is a local data intelligence platform for exploring **one CSV or XLSX dataset at a time**. It validates and profiles uploaded data, performs safe automatic cleaning, generates exploratory analysis and deterministic findings, offers optional grounded conversational exploration, and executes only predefined analytical or machine-learning applications after explicit user approval.
 
@@ -25,7 +25,7 @@ Key boundaries:
 - Compatibility scores are calculated by Python rules in `src/applications/compatibility.py`, never by Groq.
 - Groq may only explain approved artifacts and computed findings.
 - Raw dataset rows are **not** sent to Groq by default; `sanitize_context()` removes known row-level keys.
-- No live Groq calls occur in the default path. A live call requires `allow_live=True`, a configured key/model, and an approved model where one is supplied.
+- No live Groq calls occur in the default path. A live call requires `allow_live=True`, a configured key/model, and a nonblank explicitly approved model that matches configuration.
 
 ## 2. Implemented capabilities
 
@@ -46,17 +46,20 @@ Key boundaries:
 
 ### Applications (`3. Applications & Results` tab)
 
-- `rank_applications()` scores all 16 catalogue applications with deterministic Python rules and hard eligibility gates.
-- Status labels are `ready`, `limited`, `needs_information`, and `unsupported`. Scores are feasibility indicators, not accuracy estimates.
-- `execute_application()` enforces approval gates before any execution. Model-based applications require separate model-training approval; supervised applications require confirmed target and features; forecasting requires a confirmed datetime and target.
+- `rank_applications()` scores all 16 catalogue applications with deterministic Python rules, hard eligibility gates, role-specific warnings, and a compatibility fingerprint.
+- Status labels are `ready`, `limited`, `needs_information`, and `unsupported`. Scores are feasibility indicators, not accuracy estimates. Warnings can force a `limited` status.
+- Catalogue contracts carry truthful metadata: algorithm, baseline strategy, required input roles, output artifacts, implementation status, and limitations.
+- `execute_application()` refreshes stale compatibility results before enforcing approval gates. Model-based applications require separate model-training approval; supervised applications require confirmed target and features; forecasting requires a confirmed datetime and target.
 - Automatic applications return aggregate artifacts only. Model-based applications use scikit-learn directly inside `src/applications/executor.py`.
+- Every execution result includes a deterministic interpretation built from computed metrics, artifacts, messages, and contract metadata; it is not a Groq output.
 - Execution results are saved under `artifacts/<dataset_id>/` and exposed as a JSON download.
 
 ### Grounded assistant (`Grounded Assistant` tab)
 
 - `GenAIService.ask()` returns deterministic fallback by default.
-- A live call is opt-in via **Allow a live Groq call for the next question**; the dashboard also asks for an approved model name.
-- Live responses are parsed into Pydantic schemas, checked by `validate_grounding()`, and replaced by fallback if validation fails.
+- A live call is opt-in via **Allow a live Groq call for the next question** and requires a nonblank explicitly approved model name that matches configuration.
+- Live responses are parsed into Pydantic schemas, checked by `validate_grounding()`, and replaced by fallback if validation fails. Recommendation and finding ids are validated against the supplied context.
+- Fallback recommendations include computed reasons and warnings from compatibility results.
 - Live mode has not been used in this project; no API charges or external-model results are claimed.
 
 ### Exports and persistence
@@ -148,6 +151,8 @@ Never commit `.env` or expose secret values. Live calls remain disabled in the d
 - Milestone 15 (Olist isolation) is implemented: default ingestion, analysis, applications, and dashboard do not require Olist files, schemas, columns, metrics, or tasks.
 - Milestone 16 synthetic pipeline validation is complete: 24 locally generated CSV/XLSX datasets were validated end to end with 0 reported issues; real-data integration validation remains pending because no owner-supplied or approved real datasets were provided.
 - Milestone 17 (final documentation and checkpoint) is in progress. Git operations still require explicit owner confirmation.
+- The current Application Intelligence and Analytical Quality Improvement workstream adds truthful application metadata, analytical warnings, compatibility fingerprint refresh, stronger baselines and diagnostics, deterministic result interpretations, dashboard presentation helpers, and Groq id/model hardening.
+- Verification was synthetic and mocked only; no real-dataset performance or live Groq result is claimed. Current verification totals are recorded in `docs/VALIDATION_RESULTS.md`.
 - Historical Olist work is retained for optional demonstration and regression testing only. It is not evidence of validation for the revised platform.
 - Historical Olist results are preserved in `docs/VALIDATION_RESULTS.md` behind a historical-only banner.
 
@@ -168,6 +173,6 @@ Commits and pushes occur only at major checkpoints after explicit owner confirma
 - `docs/TEST_DATASETS.md` — real-dataset validation policy; integration validation pending.
 - `docs/DEVELOPMENT_LOG.md` — development history and the 2026-11-30 implementation entry.
 - `docs/DOMAIN_ADAPTERS.md` — legacy/optional Olist and banking adapters.
-- `docs/VALIDATION_RESULTS.md` — historical-only Olist results; generic validation pending.
+- `docs/VALIDATION_RESULTS.md` — current synthetic/mocked verification totals and historical-only Olist results.
 - `docs/DEMO_GUIDE.md` — actual app flow; real-dataset demo awaits owner-supplied data.
 - `docs/PORTFOLIO.md` — implemented-but-not-real-dataset-validated narrative.

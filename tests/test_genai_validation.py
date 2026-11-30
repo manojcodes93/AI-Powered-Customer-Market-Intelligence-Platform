@@ -1,6 +1,12 @@
 import pytest
 
-from src.genai.schemas import ExplanationResponse, IntentName, IntentResponse
+from src.genai.schemas import (
+    ExplanationResponse,
+    IntentName,
+    IntentResponse,
+    RecommendationItem,
+    RecommendationResponse,
+)
 from src.genai.validation import parse_model_json, validate_grounding
 
 CONTEXT = {
@@ -75,3 +81,50 @@ def test_validate_grounding_tolerates_equivalent_numeric_formatting():
     result = validate_grounding(response, CONTEXT)
 
     assert result.is_grounded is True
+
+
+def test_validate_grounding_rejects_unknown_recommendation_id():
+    context = {
+        **CONTEXT,
+        "compatibility_results": [
+            {"application_id": "classification", "status": "ready", "score": 0.9}
+        ],
+    }
+    response = RecommendationResponse(
+        recommendations=[
+            RecommendationItem(
+                application_id="missing_app", reason="Computed basis.", confidence=0.9
+            )
+        ]
+    )
+
+    result = validate_grounding(response, context)
+
+    assert result.is_grounded is False
+    assert any("unknown application" in issue for issue in result.issues)
+
+
+def test_validate_grounding_rejects_llm_invented_confidence_and_ineligible_app():
+    context = {
+        **CONTEXT,
+        "compatibility_results": [
+            {"application_id": "classification", "status": "ready", "score": 0.8},
+            {"application_id": "forecasting", "status": "unsupported", "score": 0.1},
+        ],
+    }
+    response = RecommendationResponse(
+        recommendations=[
+            RecommendationItem(
+                application_id="classification", reason="Computed basis.", confidence=0.99
+            ),
+            RecommendationItem(
+                application_id="forecasting", reason="Computed basis.", confidence=0.95
+            ),
+        ]
+    )
+
+    result = validate_grounding(response, context)
+
+    assert result.is_grounded is False
+    assert any("does not match" in issue for issue in result.issues)
+    assert any("ineligible application" in issue for issue in result.issues)

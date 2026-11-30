@@ -1,6 +1,6 @@
 # MarketMind Groq Integration
 
-> **Status:** This documents the implemented optional Groq path. No live Groq call has been made in this project. The default assistant mode is deterministic fallback; live calls require explicit opt-in and usable configuration.
+> **Status:** This documents the implemented optional Groq path after the current Application Intelligence and Analytical Quality Improvement hardening. No live Groq call has been made in this project. The default assistant mode is deterministic fallback; live calls require explicit opt-in, an explicitly approved model, and usable configuration.
 
 Groq is used only for structured JSON language understanding and grounded explanation. The platform remains fully functional without it.
 
@@ -36,7 +36,8 @@ Behavior:
 - Timeout defaults to `30` seconds and falls back to `30.0` for invalid or non-positive values.
 - Secrets are loaded from `.env` via `python-dotenv`; configuration validation does not print secret values.
 - `GroqConfig.is_usable(approved_model=None)` requires `validate` not false, `enabled=True`, an API key, a configured model, and — when an approved model is supplied — an exact match with `GROQ_MODEL`.
-- If configuration is missing, disabled, or mismatched, `GroqClient.complete_json()` raises `GroqUnavailableError` and `GenAIService.ask()` returns fallback.
+- `GroqClient` now requires a nonblank `approved_model`; enabled flags and environment configuration alone are not enough for a live call.
+- If configuration is missing, disabled, blank/unapproved, or mismatched, `GroqClient.complete_json()` raises `GroqUnavailableError` and `GenAIService.ask()` returns fallback.
 
 ## 3. Context sanitization
 
@@ -82,7 +83,7 @@ Prompts do not include credentials, raw rows, or tool instructions.
 `GroqClient.complete_json(schema, system_prompt, user_prompt, *, allow_live=False)`:
 
 1. Raises `GroqUnavailableError` immediately unless `allow_live=True`.
-2. Rejects an `approved_model` that differs from the configured model.
+2. Rejects a missing or blank `approved_model`, then rejects one that differs from the configured model.
 3. Rejects invalid configuration via the `validate` flag.
 4. Rejects unusable configuration via `is_usable()`.
 5. Rejects calls when the Groq SDK is not installed.
@@ -113,6 +114,8 @@ Live responses are marked `mode="live"`; fallback responses are marked `mode="fa
 - column-like tokens that are not in schema/confirmed-role context;
 - numbers that do not appear in the supplied context (with tolerant numeric formatting via `math.isclose`).
 
+It also validates that `RecommendationResponse` application ids come from the supplied compatibility context, that each application is `ready` or `limited`, and that every confidence exactly matches the Python-produced compatibility score. `ExplanationResponse.finding_id`, when present, must come from the supplied finding context. Live recommendation output is rebuilt with deterministic scores and reasons before it reaches the dashboard; LLM-supplied feasibility or confidence values are rejected.
+
 Allowed words include generic vocabulary and intent values to avoid rejecting ordinary explanations. This is a **conservative heuristic**: it can reject valid prose and cannot prove that every textual claim is true. Rejected live output is replaced by deterministic fallback; it is never written back as a new metric.
 
 ## 9. Deterministic fallback
@@ -120,7 +123,7 @@ Allowed words include generic vocabulary and intent values to avoid rejecting or
 Implemented in `src/genai/fallback.py`:
 
 - `deterministic_intent()` uses keyword rules for execute, recommendation, explanation, quality, profile, and general intents.
-- `deterministic_recommendations()` ranks only `ready`/`limited` compatibility results using their Python-produced scores; it never recalculates feasibility.
+- `deterministic_recommendations()` ranks only `ready`/`limited` compatibility results using their Python-produced scores; it never recalculates feasibility. Reasons include computed status, score, reasons, and warnings from the supplied results.
 - `deterministic_explanation()` restates the supplied finding's statement and sorted evidence values with a caution that explanations are not causal unless evidence proves it.
 
 Fallback is mandatory when Groq is disabled, unconfigured, unapproved, unavailable, schema-invalid, or ungrounded.
@@ -133,7 +136,7 @@ The assistant tab has:
 - `Approved Groq model` text input;
 - optional finding selection from computed EDA findings.
 
-Default mode is fallback. The dashboard warns if live mode is checked without an approved model name, but `GroqClient` only enforces model equality when an `approved_model` is actually passed; a blank input passes `None` and the configured `GROQ_MODEL` is used if configuration is otherwise usable. This is documented as a current implementation nuance, not as an approved live run.
+Default mode is fallback. The dashboard warns if live mode is checked without an approved model name and constructs no live client unless the input is nonblank. `GroqClient` also rejects missing, blank, or mismatched approved models, so a live call cannot fall back silently to `GROQ_MODEL` when approval is absent.
 
 Before a real live call, the owner must configure the key/model securely and explicitly authorize the selected model and cost expectations. No such approval or live call has occurred.
 
@@ -147,4 +150,4 @@ Tests use mocked clients or fallback only:
 - `tests/test_genai_validation.py`
 - `tests/test_genai_service.py`
 
-They cover disabled mode, approval mismatch, invalid JSON, schema violations, ungrounded numbers/columns, raw-row exclusion, and mocked live recommendations/explanations. No test makes a live Groq call or incurs a charge.
+They cover disabled mode, missing or mismatched approved models, invalid JSON, schema violations, ungrounded numbers/columns, unknown recommendation and finding ids, raw-row exclusion, fallback reasons/warnings, and mocked live recommendations/explanations. No test makes a live Groq call or incurs a charge.
