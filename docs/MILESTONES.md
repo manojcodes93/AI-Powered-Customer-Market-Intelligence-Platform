@@ -2,8 +2,8 @@
 
 This document expands the milestone list in `AGENTS.md`. Sequential progress through approved milestones is pre-authorized; major checkpoints govern reporting and Git pushes.
 
-Current checkpoint: Real Olist validation, full Streamlit workflow verification, and final results documentation; awaiting next explicit Git checkpoint.
-Last pushed checkpoint: Audit remediation (`0ae60bd`).
+Current checkpoint: Portfolio readiness documentation and Streamlit presentation polish; awaiting next explicit Git checkpoint.
+Last pushed checkpoint: Real Olist validation and dashboard responsiveness (`665bba9`).
 
 ## Milestones
 
@@ -36,15 +36,15 @@ Last pushed checkpoint: Audit remediation (`0ae60bd`).
 
 ## Completion status
 
-Milestones 1–17 were committed and pushed at `2e3b31b`; audit remediation was committed and pushed at `0ae60bd`. Real-data validation and its documentation are local and await the next explicit Git checkpoint.
+Milestones 1–17 were committed at `2e3b31b`, audit remediation at `0ae60bd`, and real-data validation plus dashboard responsiveness at `665bba9`. Portfolio-readiness documentation and presentation polish are local and await the next explicit Git checkpoint.
 
-Full pytest result after real-data validation and preview-cap fix: `131 passed, 1 warning`. The warning comes from the external `anyio` pytest plugin.
+Full pytest result after portfolio-readiness presentation helpers: `133 passed, 1 warning`. The warning comes from the external `anyio` pytest plugin.
 
 Actual validated Olist results after audit remediation:
 
 - Segmentation: KMeans, 3 clusters, silhouette `0.7192`, cluster sizes `2856 / 89102 / 3025`.
 - Churn: ROC-AUC `0.5809`, PR-AUC `0.9897`, PR-AUC baseline `0.9871`, F1 `0.7730`, accuracy `0.6324`, precision `0.9897`, recall `0.6342`. Always-positive baseline: accuracy `0.9871`, F1 `0.9935`.
-- Forecasting: model MAE `5471.07`, RMSE `6757.47`, MAPE `46.92%` on 141 nonzero rows; lag-1 persistence MAE `6288.12`, RMSE `8064.85`, MAPE `24.82%`. The model improves absolute error but loses on MAPE.
+- Forecasting: model MAE `5471.07`, RMSE `6757.47`, MAPE `46.92%`; MAE/RMSE use all 145 test rows, MAPE uses 141 nonzero rows. Lag-1 persistence MAE `6288.12`, RMSE `8064.85`, MAPE `24.82%`. The model improves absolute error but loses on MAPE.
 - Review sentiment: F1 `0.9063`, precision `0.9412`, recall `0.8740`, ROC-AUC `0.9470`, PR-AUC `0.9618`, positive-rate baseline `0.6144`; 5,952 duplicate reviews removed before splitting.
 
 Historical pre-audit results remain superseded because churn validation windows overlapped, PR-AUC lacked a prevalence baseline, average order value was computed as item-price mean, forecast MAPE omitted row accounting, and sentiment splitting could contain duplicate text.

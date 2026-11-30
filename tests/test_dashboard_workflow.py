@@ -5,10 +5,12 @@ from src.dashboard.workflow import (
     MAX_PREVIEW_ROWS,
     build_approved_spec,
     clean_uploaded_tables,
+    format_task_label,
     preview_table,
     profile_uploaded_tables,
     recommend_tasks,
     run_selected_task,
+    scalar_metrics,
 )
 
 
@@ -102,6 +104,18 @@ def test_preview_table_caps_dashboard_rows():
     preview = preview_table(table)
 
     assert len(preview) == MAX_PREVIEW_ROWS
+
+
+def test_format_task_label_for_dashboard_display():
+    assert format_task_label("review_sentiment") == "Review Sentiment"
+
+
+def test_scalar_metrics_flattens_nested_values():
+    metrics = {"F1": 0.9, "model": {"MAE": 12.5}, "features": ["a", "b"]}
+
+    values = scalar_metrics(metrics)
+
+    assert values == {"F1": 0.9, "model.MAE": 12.5}
 
 
 def test_run_selected_task_requires_explicit_approval():

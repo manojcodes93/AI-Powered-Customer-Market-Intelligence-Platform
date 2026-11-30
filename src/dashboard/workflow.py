@@ -80,6 +80,24 @@ def preview_table(table: object, max_rows: int = MAX_PREVIEW_ROWS) -> object:
     return table.head(max_rows)
 
 
+def format_task_label(task: str) -> str:
+    """Format an approved task name for dashboard display."""
+    return task.replace("_", " ").title()
+
+
+def scalar_metrics(metrics: dict[str, object]) -> dict[str, float]:
+    """Flatten scalar metrics for compact dashboard cards."""
+    result: dict[str, float] = {}
+    for key, value in metrics.items():
+        if isinstance(value, (int, float)) and not isinstance(value, bool):
+            result[key] = float(value)
+        elif isinstance(value, dict):
+            for nested_key, nested_value in value.items():
+                if isinstance(nested_value, (int, float)) and not isinstance(nested_value, bool):
+                    result[f"{key}.{nested_key}"] = float(nested_value)
+    return result
+
+
 def run_selected_task(
     task: str,
     frames: dict[str, object],

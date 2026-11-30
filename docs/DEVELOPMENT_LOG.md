@@ -44,7 +44,7 @@ Shared model infrastructure was added in `src/core/artifacts.py` and `src/models
 - Sales forecasting uses Ridge regression on past-only lag, rolling-mean, and calendar features. The target is daily revenue from valid order items. Validation is strictly chronological and compared with a lag-1 persistence baseline. Metrics are MAE, RMSE, and MAPE. Limitations: the model is univariate, missing days are filled with zero, and holidays or promotions are not modeled.
 - Review sentiment uses TF-IDF unigrams/bigrams plus logistic regression. The target is a binary label derived from review scores of 4 or 5 as positive. Validation is stratified random, matching the adapter evaluation rule. Metrics are F1, precision, recall, accuracy, ROC-AUC, and PR-AUC. Limitations: labels are rating-derived, sarcasm and domain-specific phrasing may be misread, and transformers are intentionally not used.
 
-No real-data model results are reported here yet; integration execution is planned for Milestone 16. No metrics have been fabricated.
+At the Milestone 12 stage, real-data results were not yet available. Corrected measured results are recorded in the 2026-11-29 section below. No metrics have been fabricated.
 
 ### Milestone 13 completed
 
@@ -81,7 +81,7 @@ The pre-audit Olist integration run produced these historical metrics:
 - Forecasting: model MAE `5470.36`, RMSE `6755.48`, MAPE `46.89%`; lag-1 baseline MAE `6288.12`, RMSE `8064.85`, MAPE `24.82%`.
 - Review sentiment: F1 `0.9134`, precision `0.9422`, recall `0.8862`, ROC-AUC `0.9460`, PR-AUC `0.9660`.
 
-Independent audit found methodological issues affecting interpretation of these values. They are now treated as superseded and must be regenerated before being presented as final validated results.
+Independent audit found methodological issues affecting interpretation of these values. They were regenerated after remediation on 2026-11-29; the corrected results are recorded below.
 
 ### Milestone 17 completed
 
@@ -139,12 +139,22 @@ Actual metrics: accuracy `0.8890`, precision `0.9412`, recall `0.8740`, F1 `0.90
 
 #### Complete application validation
 
-Streamlit `AppTest` verification used the real Olist files and covered upload, duplicate-filename rejection, structural validation, profiling, executable recommendations, unapproved-task rejection, approval, generic preparation, all four model tasks, metrics display, grounded interpretation display, and saved artifacts. No application exceptions occurred.
+Manual Streamlit `AppTest` verification used real Olist files and covered upload, duplicate-filename rejection, structural validation, profiling, executable recommendations, unapproved-task rejection, approval, generic preparation, all four model tasks, metrics display, grounded interpretation display, and saved artifacts. No application exceptions occurred. Committed tests cover workflow helpers, approval enforcement, display helpers, and the preview cap; the full `AppTest` script was a temporary verification harness, not a committed test.
 
 A genuine performance problem was found during full-data UI execution: rendering full result tables with tens of thousands of rows stalled the test run. `MAX_PREVIEW_ROWS = 1000` was added in `src/dashboard/workflow.py` and applied in `src/dashboard/app.py`; full results remain in local artifacts. After the fix, full-data task execution and artifact generation completed for all four tasks. A separate real-data subset run also verified the complete UI path quickly.
 
 GenAI output remained the deterministic artifact-only fallback because no provider or API key was configured. `provider_used` is `false`, and interpretations quote only saved metrics/artifact paths.
 
+### Portfolio readiness phase (2026-11-29)
+
+A repository audit confirmed that no datasets, artifacts, credentials, real `.env`, caches, or virtual environments were tracked. Remaining gaps were documentation drift, limited portfolio/interview material, no architecture/execution diagrams, and a utilitarian dashboard. All changes stayed within the approved architecture; no new dependencies or model scope were introduced.
+
+`README.md` was rewritten as a portfolio-facing project overview with setup, real metrics, limitations, roadmap, and documentation links. `.gitignore` and `.env.example` were hardened, and unused `xgboost>=2.0` was removed from `requirements.txt`.
+
+The Streamlit dashboard was reorganized with a sidebar header, exact upload-filename guidance, four tabs, formatted task labels, metric cards, raw JSON expanders, grounded interpretation, artifact discovery, and a version-safe preview-table helper. `src/dashboard/workflow.py` added task-label and metric-extraction helpers, with tests in `tests/test_dashboard_workflow.py`.
+
+New documentation: `docs/VALIDATION_RESULTS.md`, `docs/DEMO_GUIDE.md`, and `docs/PORTFOLIO.md`. `docs/ARCHITECTURE.md` and `docs/EXECUTION_FLOW.md` were expanded with Mermaid diagrams, module maps, data movement, and evaluation boundaries. Stale checkpoint and forecast-row wording in `docs/DEVELOPMENT_LOG.md` and `docs/MILESTONES.md` was corrected.
+
 ### Verification status
 
-Final pytest result is `131 passed, 1 warning`. The warning remains external to MarketMind code. Milestones 1–17 are committed at `2e3b31b`; audit remediation is committed and pushed at `0ae60bd`. Real-data validation and its documentation are local and await the next explicit Git checkpoint.
+Final pytest result after portfolio-readiness presentation helpers is `133 passed, 1 warning`. The warning remains external to MarketMind code. A real-data subset Streamlit `AppTest` run completed upload, approval, preparation, and all four tasks without exceptions after the final UI helper changes. Milestones 1–17, audit remediation, real-data validation, and the dashboard preview cap are included in pushed checkpoint `665bba9`. Portfolio-readiness documentation and presentation polish are local and await the next explicit Git checkpoint.

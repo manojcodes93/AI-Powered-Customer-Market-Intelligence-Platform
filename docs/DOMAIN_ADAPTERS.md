@@ -2,7 +2,7 @@
 
 Domain adapters are the only place where domain-specific column names and business rules belong. Generic modules in `src/core/` and `src/data/` must operate on profiles, tables, and pipeline specifications without knowing whether the data is e-commerce or banking.
 
-This document is the contract reference. The common interface is implemented in `src/domains/base.py`; registries, the rule-based recommender, and the approval-gated pipeline runner are implemented in `src/core/`. Detailed domain implementations are completed in later milestones.
+This document is the contract reference. The common interface is implemented in `src/domains/base.py`; registries, the rule-based recommender, and the approval-gated pipeline runner are implemented in `src/core/`. Detailed domain implementations are complete; their status is recorded in the e-commerce and banking sections below.
 
 ## Common adapter contract
 
@@ -73,6 +73,8 @@ Feature primitives are generic in `src/features/builders.py`; Olist meanings, wi
 - Churn uses 180-day windows and non-overlapping time-based validation with ROC-AUC, PR-AUC, prevalence baseline, precision, and recall.
 - Forecasting uses date-boundary chronological one-step validation with MAE, RMSE, MAPE row accounting, and a lag-1 persistence baseline.
 - Review sentiment reports F1, precision, recall, accuracy, positive rates, and PR-AUC baseline on deduplicated text splits.
+
+These are saved artifact metrics. Adapter-declared rule metrics are a shorter recommendation-time summary and may omit context fields such as prevalence, zero-row counts, and split metadata.
 
 Implemented model modules:
 - `src/models/segmentation.py`: KMeans on standardized RFM features.
