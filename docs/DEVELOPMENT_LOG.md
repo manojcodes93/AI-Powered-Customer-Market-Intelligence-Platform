@@ -223,14 +223,49 @@ The dataset-agnostic implementation was advanced through milestones 1–14 and O
 - Isolation: generic workflows do not import Olist or banking code; legacy implementations remain under `src/domains/`.
 - Tests added or updated for ingestion, schema/roles, quality/cleaning, orchestration, EDA, exports, applications, compatibility, executor, forecasting, text apps, and GenAI behavior.
 
-Test status reported during implementation work: `python -m pytest -q` produced **214 passed** before the persistence test was added. After adding `tests/test_core_orchestration.py::test_manager_persists_dataset_to_sqlite`, **215 tests are expected**. The persistence test uses `tmp_path` and monkeypatches `DATABASE_PATH`; it does not use a real dataset. No performance metric is inferred from these counts.
+Test status reported during implementation work: `python -m pytest -q` produced **214 passed** before the persistence test was added. After adding `tests/test_core_orchestration.py::test_manager_persists_dataset_to_sqlite`, the suite reached **215 passed**. After the synthetic integration-validation milestone, the suite reached **259 passed, 1 warning**. No performance metric is inferred from these counts.
 
 Known limitations:
 
-- No owner-supplied or explicitly approved real datasets were provided, so milestone 16 integration validation is pending and no dataset-agnostic model performance is claimed.
+- No owner-supplied or explicitly approved real datasets were provided, so real-data integration validation is pending and no dataset-agnostic model performance is claimed.
 - No live Groq call was made or authorized; default assistant output is deterministic fallback.
 - `validate_grounding()` is a conservative token/number heuristic: it can reject valid prose and cannot prove every textual claim.
 - The current generic executor uses scikit-learn directly; legacy `src/models/` helpers are not part of that path.
 - Cleaning reports record actual changes after execution; they do not include a pre-approval quality-impact estimate or approval id.
 - The dashboard asks for an approved model for live Groq use, but `GroqClient` only enforces model equality when an `approved_model` is supplied; a blank input passes `None`.
 - No Git commit or push was performed as part of this implementation/documentation update.
+
+### Synthetic dataset generation and integration validation (2026-11-30)
+
+The owner explicitly approved locally generated synthetic datasets for integration validation of the revised platform. No dataset was downloaded and no external service was used. The approval is recorded in `AGENTS.md` and `docs/TEST_DATASETS.md`; generated datasets remain valid for pipeline and approval-gate validation only, not real-world performance claims.
+
+Implemented:
+
+- `src/data/synthetic.py` generates reproducible clean and problematic datasets for six structurally different scenarios: e-commerce transactions, customer retention, employee attrition, sales time series, product reviews, and general tabular without a declared target. Clean and problematic variants are written as CSV and XLSX, for 24 local files per run.
+- `src/core/integration.py` runs one dataset through ingestion, validation, schema/type inference, role inference, quality assessment, safe cleaning, destructive-approval reporting, EDA, findings, role confirmation, all 16 compatibility results, all 16 executor entries, deterministic fallback interpretation, and CSV/JSON/HTML exports.
+- `scripts/generate_synthetic_datasets.py` generates and validates the suite, or prints the application implementation coverage table.
+- `src/applications/compatibility.py` now applies confirmed-target type gates so regression/forecasting reject categorical or low-cardinality targets and classification/churn/text reject high-cardinality label targets.
+- `src/data/ingestion.py` rejects duplicate raw column names, headerless numeric CSV files, empty files, oversized uploads, and multi-sheet XLSX workbooks instead of silently mangling headers or selecting the first sheet.
+- `src/core/orchestration.py` adds `reset()`, exposes the preserved original frame, and reports whether the original remains unchanged after cleaning.
+- `src/applications/contracts.py` and `src/applications/catalogue.py` expose implementation status and execution notes for all 16 applications.
+- `src/applications/executor.py` centralizes data-shape blockers through `ApplicationBlocked` and enforces approval status from each application spec.
+
+Tests added:
+
+- `tests/test_data_synthetic.py`: reproducibility, scenario coverage, CSV/XLSX generation, injected issues, duplicate headers, multi-sheet XLSX, invalid options.
+- `tests/test_core_integration.py`: full workflow stages, original preservation, destructive gate, fallback, exports, suite summary, application coverage.
+- `tests/test_integration_edge_cases.py`: empty, tiny, large, mixed-type, invalid-date, high-cardinality, constant, imbalanced, missing/duplicate text, missing/ambiguous target, categorical target for regression.
+- `tests/test_integration_safety.py`: no live Groq, no raw rows in context, no unapproved model training, target/feature confirmation, destructive approval, deterministic scores, disabled-library check.
+
+Verification actually run:
+
+- `python scripts/generate_synthetic_datasets.py`: generated 24 datasets, validated 24 datasets, reported 0 issues.
+- Same full suite produced 384 application execution records with 0 errors.
+- `python -m pytest -q`: **259 passed, 1 warning**. The warning is from the external `anyio` pytest plugin.
+
+Known limitations:
+
+- Generated data validates mechanics only; it is not real-world evidence.
+- No live Groq call was made or authorized.
+- Real-data integration validation remains pending.
+- Git operations for this milestone have not been performed; checkpoint reporting and explicit owner confirmation are still required.

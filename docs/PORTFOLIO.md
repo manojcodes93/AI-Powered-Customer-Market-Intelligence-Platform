@@ -1,6 +1,6 @@
 # MarketMind Portfolio Narrative
 
-> **Status:** Implemented, but not validated on owner-approved real datasets. This narrative describes current code capabilities only. No dataset-agnostic model performance is claimed, and historical Olist metrics are not validation of this scope.
+> **Status:** Implemented and validated end to end on owner-approved local synthetic datasets; not validated on real datasets. This narrative describes current code capabilities only. No dataset-agnostic model performance is claimed, and historical Olist metrics are not validation of this scope.
 
 ## Resume project description
 

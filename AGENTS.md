@@ -82,7 +82,9 @@ Do not generate fake datasets for model execution and do not silently download d
 
 Small synthetic DataFrames are allowed only for isolated unit tests of pure mechanics. They must not be used to claim model performance.
 
-Integration validation must use multiple structurally different real datasets supplied or explicitly approved by the project owner. These should include datasets with and without target labels.
+Approved exception (2026-11-30): the project owner explicitly approved locally generated synthetic datasets for integration validation of the revised platform. They are valid for pipeline and approval-gate validation only, not for real-world model performance claims.
+
+Integration validation with real data must use multiple structurally different real datasets supplied or explicitly approved by the project owner. These should include datasets with and without target labels.
 
 Approved architecture summary:
 - Local Python application with layered modules.
@@ -105,7 +107,7 @@ Approved input and dataset decisions:
 - Architecture must allow later multi-table support without rebuilding ingestion.
 - The generic engine must work without Olist-specific filenames or columns.
 - Olist may be preserved as an optional example implementation but must not be required by the default application.
-- No fake or synthetic datasets may be generated for model execution or integration validation.
+- Locally generated synthetic datasets are approved only for the 2026-11-30 integration-validation exception described above; they are not real-world performance evidence.
 - Automated profiling, cleaning, EDA, and business analysis must work without Groq.
 - If Groq is disabled or unavailable, the application must remain fully functional with deterministic fallback.
 

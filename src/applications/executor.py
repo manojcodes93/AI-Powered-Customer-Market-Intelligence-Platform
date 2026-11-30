@@ -42,6 +42,10 @@ from .contracts import (
 )
 
 
+class ApplicationBlocked(RuntimeError):
+    """Raised when data shape prevents a predefined application from running."""
+
+
 def _plain(value: Any) -> Any:
     if value is None:
         return None
@@ -370,7 +374,7 @@ def _trend_application(
 ) -> tuple[dict[str, Any], dict[str, Any]]:
     resolved = _resolve_datetime_column(frame, roles)
     if resolved is None:
-        raise ValueError("No parseable datetime column is available for trend analysis")
+        raise ApplicationBlocked("No parseable datetime column is available for trend analysis")
     datetime_column, parsed = resolved
     trends: dict[str, dict[str, Any]] = {}
     for name in _numeric_columns(frame):
@@ -764,7 +768,7 @@ def _run_forecast(
         raise ValueError("period must be one of D, W, M, or H")
     data = pd.DataFrame({"time": parsed, "value": values}).dropna()
     if data.empty:
-        raise ValueError("No valid datetime and numeric target pairs are available")
+        raise ApplicationBlocked("No valid datetime and numeric target pairs are available")
     data = data.assign(period=_period_index(data["time"], frequency))
     grouped = (
         data.groupby("period", as_index=False)["value"]
@@ -773,7 +777,7 @@ def _run_forecast(
         .reset_index(drop=True)
     )
     if len(grouped) < 2:
-        raise ValueError("Forecasting requires at least two aggregated time periods")
+        raise ApplicationBlocked("Forecasting requires at least two aggregated time periods")
     split_index = int(len(grouped) * 0.8)
     split_index = max(1, min(split_index, len(grouped) - 1))
     train = grouped.iloc[:split_index]
@@ -952,7 +956,7 @@ def execute_application(
                 f"Compatibility status {effective.status.value} does not allow execution."
             ],
         )
-    if spec.category != ApplicationCategory.AUTOMATIC and not approval.application_approved:
+    if spec.requires_approval and not approval.application_approved:
         return _result(
             spec.id,
             ExecutionStatus.BLOCKED,
@@ -1013,6 +1017,14 @@ def execute_application(
                 ExecutionStatus.BLOCKED,
                 messages=["Confirmed feature columns are missing from the dataset."],
             )
+    if spec.requires_binary_target and roles is not None and roles.target is not None:
+        target_values = frame[str(roles.target)].dropna().nunique()
+        if target_values != 2:
+            return _result(
+                spec.id,
+                ExecutionStatus.BLOCKED,
+                messages=["The confirmed target must have exactly two non-null classes."],
+            )
     if spec.requires_datetime:
         if roles is None or roles.datetime_column is None:
             return _result(
@@ -1060,6 +1072,12 @@ def execute_application(
             metrics=metrics,
             artifacts=artifacts,
             messages=messages,
+        )
+    except ApplicationBlocked as exc:
+        return _result(
+            spec.id,
+            ExecutionStatus.BLOCKED,
+            messages=[str(exc)],
         )
     except Exception as exc:
         return _result(

@@ -7,7 +7,7 @@ from src.data.roles import ConfirmedRoles, RoleInference, infer_roles
 from src.data.schema import SchemaResult
 
 from .catalogue import list_applications
-from .contracts import ApplicationSpec, ApplicationStatus, CompatibilityResult
+from .contracts import ApplicationCategory, ApplicationSpec, ApplicationStatus, CompatibilityResult
 
 
 def _series(frame: pd.DataFrame, name: str) -> pd.Series:
@@ -207,6 +207,13 @@ def _is_binary_target(series: pd.Series) -> bool:
     return int(series.dropna().nunique()) == 2
 
 
+def _is_label_target(series: pd.Series, logical_type: str | None = None) -> bool:
+    distinct = int(series.dropna().nunique())
+    if distinct < 2 or distinct > 30:
+        return False
+    return logical_type not in {"datetime", "text"}
+
+
 def _completeness(frame: pd.DataFrame, quality: QualityReport | None) -> float:
     if quality is not None:
         return max(0.0, min(1.0, 1.0 - float(quality.missing_pct)))
@@ -295,6 +302,32 @@ def score_compatibility(
             missing.append("a target column")
         else:
             reasons.append("a target column is available")
+            confirmed_target = str(roles.target) if roles is not None and roles.target is not None else None
+            target_name = confirmed_target if confirmed_target in targets else None
+            if target_name is not None:
+                target_series = _series(frame, target_name)
+                target_type = type_map.get(target_name)
+                numeric_target = _is_numeric_like(target_series, target_type)
+                label_target = _is_label_target(target_series, target_type)
+                if spec.category in {
+                    ApplicationCategory.REGRESSION,
+                    ApplicationCategory.FORECASTING,
+                }:
+                    if not numeric_target or int(target_series.dropna().nunique()) < 3:
+                        missing.append(
+                            "a continuous numeric target with at least three distinct values"
+                        )
+                    else:
+                        reasons.append("a continuous numeric target is available")
+                elif spec.category in {
+                    ApplicationCategory.CLASSIFICATION,
+                    ApplicationCategory.CHURN,
+                    ApplicationCategory.TEXT,
+                }:
+                    if not label_target:
+                        missing.append("a categorical label target with 2 to 30 distinct values")
+                    else:
+                        reasons.append("a categorical label target is available")
         if spec.requires_binary_target:
             binary_targets = [
                 name for name in targets if _is_binary_target(_series(frame, name))
@@ -321,6 +354,10 @@ def score_compatibility(
     if spec.requires_target:
         if roles is None or roles.target is None:
             needs_confirmation.append("target column")
+            if len(targets) > 1:
+                needs_confirmation.append(
+                    f"unambiguous target column; {len(targets)} candidates were inferred"
+                )
         if roles is None or not roles.features:
             needs_confirmation.append("feature columns")
     elif spec.requires_confirmed_features:

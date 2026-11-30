@@ -1,5 +1,6 @@
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
+from hashlib import sha256
 from typing import Any
 
 import pandas as pd
@@ -17,6 +18,7 @@ class DatasetRecord:
     source_type: str
     created_at: str
     metadata: dict[str, Any] = field(default_factory=dict)
+    original_hash: str = ""
 
     @property
     def row_count(self) -> int:
@@ -71,6 +73,7 @@ class DatasetRegistry:
             source_type=source_type,
             created_at=datetime.now(timezone.utc).isoformat(),
             metadata=metadata or {},
+            original_hash=sha256(original.to_csv(index=False).encode("utf-8")).hexdigest(),
         )
         self._datasets[dataset_id] = record
         self._current_id = dataset_id

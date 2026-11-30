@@ -146,7 +146,7 @@ Never commit `.env` or expose secret values. Live calls remain disabled in the d
 
 - Milestones 1–14 are implemented in the dataset-agnostic codebase.
 - Milestone 15 (Olist isolation) is implemented: default ingestion, analysis, applications, and dashboard do not require Olist files, schemas, columns, metrics, or tasks.
-- Milestone 16 (integration testing with structurally different real datasets) is **pending** because no owner-supplied or explicitly approved real datasets were provided.
+- Milestone 16 synthetic pipeline validation is complete: 24 locally generated CSV/XLSX datasets were validated end to end with 0 reported issues; real-data integration validation remains pending because no owner-supplied or approved real datasets were provided.
 - Milestone 17 (final documentation and checkpoint) is in progress. Git operations still require explicit owner confirmation.
 - Historical Olist work is retained for optional demonstration and regression testing only. It is not evidence of validation for the revised platform.
 - Historical Olist results are preserved in `docs/VALIDATION_RESULTS.md` behind a historical-only banner.

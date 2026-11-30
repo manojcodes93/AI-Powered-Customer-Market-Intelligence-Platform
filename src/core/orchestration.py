@@ -90,8 +90,14 @@ class DatasetManager:
         self.registry = DatasetRegistry()
         self.session: DatasetSession | None = None
 
+    def reset(self) -> None:
+        """Clear all session state before switching datasets."""
+        self.registry.clear()
+        self.session = None
+
     def ingest(self, source: Any, *, name: str | None = None) -> DatasetSession:
         """Load, validate, and profile one CSV or XLSX dataset."""
+        self.reset()
         loaded = load_table(source, name=name)
         validation = validate_dataframe(loaded.frame, name=loaded.name)
         if not validation.is_valid:
@@ -102,7 +108,7 @@ class DatasetManager:
             name=loaded.name,
             original_name=loaded.name,
             source_type=loaded.source_type,
-            metadata={"suffix": loaded.suffix},
+            metadata={"suffix": loaded.suffix, **loaded.metadata},
         )
         schema = infer_schema(record.frame)
         quality = assess_quality(record.frame, schema)
@@ -201,6 +207,34 @@ class DatasetManager:
                 else None
             ),
             "artifact_keys": sorted(session.artifacts),
+        }
+
+    def original_frame(self) -> pd.DataFrame:
+        """Return a copy of the preserved original dataset."""
+        return self._require_session().record.original_frame.copy(deep=True)
+
+    def original_is_unchanged(self) -> bool:
+        """Report whether the preserved original still matches its ingest fingerprint."""
+        from hashlib import sha256
+
+        session = self._require_session()
+        current_hash = sha256(
+            session.record.original_frame.to_csv(index=False).encode("utf-8")
+        ).hexdigest()
+        return current_hash == session.record.original_hash
+
+    def compare_to_original(self) -> dict[str, Any]:
+        """Summarize differences between the original and working dataset."""
+        session = self._require_session()
+        original = session.record.original_frame
+        working = session.record.frame
+        return {
+            "original_rows": len(original),
+            "working_rows": len(working),
+            "original_columns": len(original.columns),
+            "working_columns": len(working.columns),
+            "working_matches_original": original.equals(working),
+            "original_preserved": self.original_is_unchanged(),
         }
 
     def persist_dataset(self, *, table_name: str | None = None) -> str:

@@ -1,6 +1,6 @@
 # MarketMind Execution Flow
 
-> **Status:** This describes the implemented dataset-agnostic flow. Unit tests cover the mechanics; integration validation with owner-supplied real datasets is still pending. No live Groq call has been made or claimed.
+> **Status:** This describes the implemented dataset-agnostic flow. Locally generated synthetic datasets validated the end-to-end mechanics on 2026-11-30; integration validation with real datasets is still pending. No live Groq call has been made or claimed.
 
 MarketMind follows this canonical sequence:
 
@@ -159,4 +159,4 @@ Programmatic helpers live in `src/core/exports.py`. All outputs are local artifa
 
 ## 10. Status
 
-The functions and UI steps above are implemented. Integration validation with multiple structurally different real datasets is pending owner-supplied or explicitly approved data; no performance result is asserted here.
+The functions and UI steps above are implemented. `scripts/generate_synthetic_datasets.py` exercises the full sequence on 24 locally generated CSV/XLSX files through `src/core/integration.py`; the completed run reported 0 issues across 384 application execution records. Integration validation with real datasets is pending owner-supplied or explicitly approved data; no real-world performance result is asserted here.

@@ -1,5 +1,5 @@
 from enum import Enum
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel
 
@@ -52,6 +52,8 @@ class ApplicationSpec(BaseModel):
     is_model_based: bool = False
     metrics: list[str] = []
     limitations: list[str] = []
+    implementation_status: Literal["implemented", "placeholder"] = "implemented"
+    execution_note: str = ""
 
 
 class CompatibilityResult(BaseModel):

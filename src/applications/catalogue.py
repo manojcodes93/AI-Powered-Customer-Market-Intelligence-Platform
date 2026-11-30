@@ -161,6 +161,7 @@ APPLICATION_SPECS: tuple[ApplicationSpec, ...] = (
             "majority_class_baseline",
         ],
         limitations=["Requires an owner-confirmed binary target and feature columns."],
+        execution_note="Executes through the approved supervised classification runner with churn-specific binary metrics.",
     ),
     ApplicationSpec(
         id="sentiment_analysis",
@@ -181,6 +182,7 @@ APPLICATION_SPECS: tuple[ApplicationSpec, ...] = (
             "majority_class_baseline",
         ],
         limitations=["Labels must be owner-confirmed before results are interpreted."],
+        execution_note="Executes through the approved TF-IDF text classification runner using owner-confirmed labels.",
     ),
     ApplicationSpec(
         id="text_classification",
@@ -230,3 +232,15 @@ def get_application(application_id: str) -> ApplicationSpec:
 def list_applications() -> list[ApplicationSpec]:
     """Return all predefined application contracts in catalogue order."""
     return list(APPLICATION_SPECS)
+
+
+def implementation_summary() -> list[dict[str, str]]:
+    """Return implementation status for every catalogue entry."""
+    return [
+        {
+            "application_id": spec.id,
+            "implementation_status": spec.implementation_status,
+            "execution_note": spec.execution_note or "Dedicated executor branch.",
+        }
+        for spec in APPLICATION_SPECS
+    ]

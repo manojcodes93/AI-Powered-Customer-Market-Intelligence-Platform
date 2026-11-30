@@ -91,6 +91,7 @@ market-mind/
 | `src/core/orchestration.py` | `DatasetManager` and `DatasetSession`; one active dataset state. | Dashboard calls `ingest()`, `clean()`, `confirm_roles()`, `analyze()`, `context()`, and persistence helpers. | Profiles, cleaning reports, EDA, Groq-safe context, SQLite persistence. |
 | `src/core/artifacts.py` | Local artifact paths and JSON/CSV writers. | Dashboard, prompts, tests. | Files under `artifacts/` via `artifact_path()`, `save_json()`, `load_json()`, `save_dataframe()`. |
 | `src/core/exports.py` | CSV, JSON, and HTML exports. | Dashboard export buttons and tests. | `export_csv()`, `export_json()`, `render_html_report()`, `export_html()` write local downloadable artifacts. |
+| `src/core/integration.py` | End-to-end validation harness for generated datasets. | `scripts/generate_synthetic_datasets.py` and integration tests. | `IntegrationReport`, stage results, compatibility/execution records, and local validation exports. |
 | `src/data/ingestion.py` | `load_table()` for CSV/XLSX paths and uploaded file-like objects. | `DatasetManager.ingest()`. | `LoadedTable` with name, frame, source type, suffix. |
 | `src/data/dataset_registry.py` | `DatasetRecord` and in-memory `DatasetRegistry`. | `DatasetManager`. | Dataset IDs, working frame, preserved `original_frame`, metadata. |
 | `src/data/validator.py` | Generic structural validation of DataFrames. | `DatasetManager.ingest()`. | `ValidationResult` with errors/warnings. |
@@ -99,6 +100,7 @@ market-mind/
 | `src/data/quality.py` | Missingness, duplication, outliers, issues, and `compare_quality()`. | Orchestration, EDA, compatibility, cleaning. | `QualityReport` and before/after deltas. |
 | `src/data/cleaning.py` | Cleaning plan and application of safe/approval-gated actions. | `DatasetManager.clean()`, tests. | `CleaningAction`, `CleaningResult`, applied/skipped actions, changes, quality comparison. |
 | `src/data/storage.py` | Validated SQLite table read/write. | `DatasetManager.persist_dataset()` / `load_persisted()`. | Local `data/processed/marketmind.db` tables. |
+| `src/data/synthetic.py` | Reproducible clean/problematic dataset generator for six scenarios. | Validation script and tests. | CSV/XLSX files under ignored `data/integration/` with metadata. |
 | `src/analysis/dataset_eda.py` | `run_eda()`, `EDAResult`, `Finding`, deterministic summaries, correlations, outliers, trends. | `DatasetManager.analyze()`, tests. | EDA dicts, findings, and Plotly JSON consumed by dashboard and Groq context. |
 | `src/analysis/visualizations.py` | Plotly JSON for numeric distributions, categorical counts, and datetime trends. | `dataset_eda.py`. | Figure JSON strings stored in `EDAResult.plots`. |
 | `src/applications/contracts.py` | Pydantic contracts for specs, compatibility, approval, and execution. | Catalogue, compatibility, executor, dashboard. | Typed application and execution objects. |
@@ -122,7 +124,7 @@ For every new module, documentation or module-level explanation must state what 
 | Module area | Receives | Produces | Called by | Depends on | Output goes next |
 |---|---|---|---|---|---|
 | `src/core/` | Configuration, dataset identifiers, user approval state, registered components | Orchestrated pipeline state and artifact references | Dashboard, tests | Config, registries, artifact helpers | Analysis, applications, dashboard |
-| `src/data/` | One CSV or XLSX upload | Validated frames, schema, roles, quality report, cleaned frame, SQLite records | Core orchestration, dashboard | Pandas, openpyxl, SQLite | `src/analysis/` and `src/core/` artifacts |
+| `src/data/` | One CSV or XLSX upload, or generated local validation data | Validated frames, schema, roles, quality report, cleaned frame, SQLite records | Core orchestration, integration harness, dashboard | Pandas, openpyxl, SQLite | `src/analysis/` and `src/core/` artifacts |
 | `src/analysis/` | Validated/cleaned frames, schema and roles | Statistics, plots, relationships, trends, outliers, deterministic findings | Core orchestration | Data contracts, Plotly, Pandas/NumPy | Findings, `src/genai/`, dashboard, exports |
 | `src/applications/` | Frame, roles, quality, schema, catalogue contracts | Compatibility results, hard gate decisions, approved execution requests | Dashboard | Application contracts, deterministic rule engine, scikit-learn | Result artifacts and grounded interpretation |
 | `src/models/` | Legacy prepared features and confirmed targets from prior workflows | Legacy models, metrics, predictions | Legacy workflow and Olist tasks | Scikit-learn, evaluation helpers | Historical artifacts only; not the generic executor path |
@@ -153,4 +155,4 @@ Olist is an optional historical example:
 
 ## 8. Current status
 
-Implementation covers milestones 1–14 and Olist isolation (15). Milestone 16 is pending because no owner-supplied or explicitly approved real datasets were provided. Milestone 17 documentation is in progress. No real-dataset integration result is claimed here.
+Implementation covers milestones 1–14 and Olist isolation (15). Milestone 16 synthetic pipeline validation is complete through `src/data/synthetic.py`, `src/core/integration.py`, and `scripts/generate_synthetic_datasets.py`; real-data integration validation remains pending because no owner-supplied or explicitly approved real datasets were provided. Milestone 17 documentation is in progress. No real-dataset integration or performance result is claimed here.

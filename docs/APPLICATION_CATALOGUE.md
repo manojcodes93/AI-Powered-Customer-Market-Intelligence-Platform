@@ -1,6 +1,6 @@
 # MarketMind Application Catalogue
 
-> **Status:** This catalogue matches the 16 application ids in `src/applications/catalogue.py` and the gates in `src/applications/executor.py`. Implementations are unit-tested with small synthetic DataFrames; no real-dataset performance is claimed.
+> **Status:** This catalogue matches the 16 application ids in `src/applications/catalogue.py` and the gates in `src/applications/executor.py`. Implementations are unit-tested and were exercised end to end on owner-approved local synthetic datasets; no real-dataset performance is claimed.
 
 MarketMind separates automatic analysis from predefined applications:
 
@@ -68,7 +68,7 @@ Cleaning approval does not satisfy any of these gates. A new application approva
 
 ## 4. Deterministic compatibility scoring
 
-`score_compatibility()` uses only local computed inputs: frame shape, schema types, inferred or confirmed roles, quality/completeness, numeric/text/datetime parse checks, target cardinality, and binary-target checks.
+`score_compatibility()` uses only local computed inputs: frame shape, schema types, inferred or confirmed roles, quality/completeness, numeric/text/datetime parse checks, target cardinality, binary-target checks, and confirmed-target type checks. Regression and forecasting reject categorical or low-cardinality confirmed targets; classification, churn, and text applications reject confirmed targets with more than 30 distinct values. Inferred target candidates that have not been confirmed are not type-gated; they still require owner confirmation.
 
 Base score:
 
@@ -107,4 +107,5 @@ Then:
 - The generic executor uses scikit-learn directly; it does not call the legacy `src/models/` modules from the prior Olist scope.
 - Text applications require `features_confirmed` through the shared `requires_target` gate even though text input is read from `roles.text_columns`.
 - Forecasting requires a confirmed datetime and numeric target; no random split path exists.
+- All 16 catalogue entries were exercised on approved local synthetic datasets with 0 execution errors; these are pipeline-validation results, not real-world performance.
 - No application result has been validated on owner-approved real datasets. Historical Olist metrics are not validation of this catalogue.

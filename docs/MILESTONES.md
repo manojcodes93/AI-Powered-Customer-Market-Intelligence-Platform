@@ -1,6 +1,6 @@
 # MarketMind Milestone Plan
 
-> **Status:** Milestones 1–14 and Olist isolation (15) are implemented in the current codebase. Milestone 16 is pending because no owner-supplied or explicitly approved real datasets were provided. Milestone 17 documentation/checkpoint work is in progress. Unit tests use small synthetic DataFrames only for isolated mechanics and are not evidence of real-dataset model performance.
+> **Status:** Milestones 1–14 and Olist isolation (15) are implemented in the current codebase. Milestone 16 synthetic pipeline validation is complete on 24 owner-approved locally generated datasets; real-data integration validation remains pending. Milestone 17 documentation/checkpoint work is in progress. Synthetic results validate mechanics only and are not evidence of real-world model performance.
 
 Sequential progress through approved milestones is pre-authorized. Major checkpoints still require the owner-defined stop/report/propose/wait workflow before Git operations.
 
@@ -23,7 +23,7 @@ Sequential progress through approved milestones is pre-authorized. Major checkpo
 | 13 — Dataset-agnostic Streamlit dashboard | **Implemented** — `src/dashboard/app.py` with three product tabs plus assistant tab. |
 | 14 — CSV, HTML, and JSON exports | **Implemented** — `src/core/exports.py` and dashboard download buttons. |
 | 15 — Olist isolation | **Implemented** — legacy logic remains under `src/domains/`; generic path has no Olist dependency. |
-| 16 — Integration testing with structurally different real datasets | **Pending** — no owner-approved real datasets supplied. |
+| 16 — Integration testing with structurally different real datasets | **Synthetic validation complete** — 24 approved local CSV/XLSX datasets, 0 issues; real-data validation pending. |
 | 17 — Final documentation and checkpoint | **In progress** — docs are being aligned with current code; Git checkpoint awaits owner confirmation. |
 
 ## Detailed milestones
@@ -132,12 +132,12 @@ Sequential progress through approved milestones is pre-authorized. Major checkpo
 - **Tests:** Legacy domain tests remain in `tests/test_ecommerce_*.py` and `tests/test_banking_adapter.py`.
 - **Acceptance:** Default workflow requires no Olist filenames, columns, metrics, or tasks; historical results remain historical only.
 
-### 16. Integration testing with structurally different real datasets — Pending
+### 16. Integration testing with structurally different real datasets — Synthetic validation complete, real data pending
 
-- **Objective:** Validate the platform on multiple owner-supplied or owner-approved real datasets with and without target labels.
-- **Status:** **Not implemented as validation.** No owner-supplied or explicitly approved real datasets were provided. No integration result is claimed.
-- **Inputs required:** Approved real datasets from `docs/TEST_DATASETS.md`.
-- **Acceptance:** No downloads without approval; no synthetic data for model execution or integration validation; failures reported honestly.
+- **Objective:** Validate the platform on multiple structurally different datasets with and without target labels.
+- **Status:** The owner explicitly approved locally generated synthetic datasets for pipeline validation on 2026-11-30. `src/data/synthetic.py`, `src/core/integration.py`, and `scripts/generate_synthetic_datasets.py` generated and validated 24 CSV/XLSX datasets across six scenarios with 0 issues and 384 application execution records. No real-world performance is claimed.
+- **Inputs required for completion:** Approved real datasets from `docs/TEST_DATASETS.md`.
+- **Acceptance:** No downloads without approval; synthetic results used only for mechanics and gates; failures reported honestly.
 
 ### 17. Final documentation and checkpoint — In progress
 
@@ -149,5 +149,5 @@ Sequential progress through approved milestones is pre-authorized. Major checkpo
 
 - No dataset is assumed available.
 - No external datasets were downloaded without explicit owner approval.
-- Small synthetic DataFrames are allowed only for isolated unit tests of pure mechanics and must not be used to claim model performance.
-- Integration validation requires multiple structurally different real datasets with and without target labels and is still pending.
+- Small synthetic DataFrames are allowed for isolated unit tests; owner-approved local synthetic datasets are also valid for pipeline and gate validation under the 2026-11-30 exception.
+- They must not be used to claim model performance. Real-data integration validation with structurally different datasets and without target labels remains pending.

@@ -1,6 +1,6 @@
 # MarketMind Cleaning Policy
 
-> **Status:** This policy matches the implemented `CleaningAction` list and approval behavior in `src/data/cleaning.py`. Unit tests cover safe cleaning, approval-gated cleaning, and before/after quality comparison; no real-dataset cleaning validation is claimed.
+> **Status:** This policy matches the implemented `CleaningAction` list and approval behavior in `src/data/cleaning.py`. Unit tests and owner-approved local synthetic integration datasets cover safe cleaning, approval-gated cleaning, and before/after quality comparison; no real-dataset cleaning validation is claimed.
 
 MarketMind automatically performs only safe, predefined cleaning operations. Potentially destructive operations require separate explicit user approval. The original dataset is always preserved in memory in `DatasetRecord.original_frame`.
 

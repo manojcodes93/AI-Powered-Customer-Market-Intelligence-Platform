@@ -58,8 +58,7 @@ uploaded = st.sidebar.file_uploader(
 if uploaded is not None:
     upload_token = (uploaded.name, len(uploaded.getvalue()))
     if st.session_state.get("upload_token") != upload_token:
-        manager.registry.clear()
-        manager.session = None
+        manager.reset()
         st.session_state.pop("last_execution", None)
         st.session_state.pop("assistant_messages", None)
         try:
@@ -123,6 +122,7 @@ with data_tab:
             except Exception as error:
                 st.error(f"Cleaning failed: {error}")
             else:
+                st.session_state.pop("last_execution", None)
                 st.success("Cleaning updated the working dataset.")
                 st.rerun()
 

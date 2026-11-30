@@ -3,9 +3,24 @@
 > [!WARNING]
 > **HISTORICAL ONLY — SUPERSEDED FOR THE NEW PLATFORM SCOPE.** All results below belong to the optional legacy Olist example from the superseded Olist-deep + banking-ready MVP. They are preserved for historical and regression context only and are **not validation results for the dataset-agnostic MarketMind platform** approved on 2026-11-30. Do not present these metrics as current platform performance. See `docs/DEVELOPMENT_LOG.md` for the pivot and `docs/TEST_DATASETS.md` for the pending real-dataset validation policy.
 
-## Generic platform validation status — pending
+## Synthetic integration validation — completed 2026-11-30
 
-The dataset-agnostic MarketMind platform has not been validated on owner-supplied or explicitly approved real datasets. No structurally different real datasets were supplied for milestone 16, and no generic-platform CSV/XLSX integration result is claimed here. Current tests use small synthetic DataFrames only to verify isolated mechanics; they are not model performance evidence.
+The project owner explicitly approved locally generated synthetic datasets for pipeline and approval-gate validation. The validated run generated 24 local files: six structurally different scenarios, clean and problematic variants, in CSV and XLSX. Each dataset was run through ingestion, validation, schema and role inference, quality assessment, safe cleaning, destructive-approval reporting, EDA, deterministic findings, role confirmation, all 16 compatibility results, all 16 executor entries, deterministic fallback interpretation, and CSV/JSON/HTML exports.
+
+Actual run result:
+
+- Datasets generated: `24`.
+- Datasets validated: `24`.
+- Application execution records: `384`.
+- Reported issues: `0`.
+- Live Groq calls: `0`.
+- Full pytest suite after implementation: `259 passed, 1 warning`.
+
+These results validate workflow mechanics, gates, exports, and failure handling. They are not real-world model performance evidence. Real-data integration validation remains pending owner-supplied or explicitly approved datasets.
+
+## Generic platform validation status — real data pending
+
+The dataset-agnostic MarketMind platform has not been validated on owner-supplied or explicitly approved real datasets. No structurally different real datasets were supplied, so no real-dataset performance result is claimed here.
 
 The historical Olist results below belong to the superseded optional example and must not be read as validation of the generic platform.
 
