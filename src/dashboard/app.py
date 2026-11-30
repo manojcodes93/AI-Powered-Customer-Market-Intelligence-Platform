@@ -1,268 +1,325 @@
-import io
-from pathlib import Path
+import json
+from typing import Any
 
 import pandas as pd
+import plotly.io as pio
 import streamlit as st
 
-from src.core.artifacts import ARTIFACT_ROOT, load_json
-from src.data.validator import validate_dataframe
-from src.dashboard.workflow import (
-    MAX_PREVIEW_ROWS,
-    format_task_label,
-    preview_table,
-    profile_uploaded_tables,
-    recommend_tasks,
-    run_generic_pipeline,
-    run_selected_task,
-    scalar_metrics,
-)
-
-MAX_UPLOAD_FILES = 8
-MAX_UPLOAD_BYTES = 50 * 1024 * 1024
-PREFERRED_METRIC_KEYS = (
-    "silhouette",
-    "ROC-AUC",
-    "PR-AUC",
-    "F1",
-    "accuracy",
-    "model.MAE",
-    "model.RMSE",
-    "model.MAPE",
-)
+from src.applications.catalogue import get_application
+from src.applications.compatibility import rank_applications
+from src.applications.contracts import ApplicationApproval
+from src.applications.executor import execute_application
+from src.core.artifacts import save_json
+from src.core.exports import export_csv, export_html, export_json
+from src.core.orchestration import DatasetManager
+from src.genai.client import GroqClient
+from src.genai.schemas import AssistantResponse
+from src.genai.service import GenAIService
 
 st.set_page_config(page_title="MarketMind", layout="wide")
 st.title("MarketMind")
-st.caption("Domain-aware data intelligence with approved, grounded workflows.")
+st.caption("Dataset-agnostic data intelligence with grounded assistance and explicit approvals.")
 
 
-def load_uploaded_frames(uploaded_files: list[object]) -> dict[str, pd.DataFrame]:
-    """Validate uploads into a name-to-frame mapping."""
-    if len(uploaded_files) > MAX_UPLOAD_FILES:
-        st.error(f"Upload at most {MAX_UPLOAD_FILES} CSV files at a time.")
-        st.stop()
-
-    names = [uploaded.name for uploaded in uploaded_files]
-    if len(names) != len(set(names)):
-        st.error("Duplicate uploaded filenames are not allowed.")
-        st.stop()
-
-    frames: dict[str, pd.DataFrame] = {}
-    for uploaded in uploaded_files:
-        payload = uploaded.getvalue()
-        if len(payload) > MAX_UPLOAD_BYTES:
-            st.error(f"{uploaded.name} exceeds the {MAX_UPLOAD_BYTES // (1024 * 1024)} MB limit.")
-            st.stop()
-        try:
-            frame = pd.read_csv(io.BytesIO(payload))
-        except Exception as error:
-            st.error(f"Could not parse {uploaded.name}: {type(error).__name__}: {error}")
-            st.stop()
-
-        result = validate_dataframe(frame, name=uploaded.name)
-        if not result.is_valid:
-            st.error(f"Invalid table {uploaded.name}: {'; '.join(result.errors)}")
-            st.stop()
-        for warning in result.warnings:
-            st.warning(f"{uploaded.name}: {warning}")
-        frames[uploaded.name] = frame
-    return frames
-
-
-def display_metric_cards(metrics: dict[str, object]) -> None:
-    """Show the most useful scalar metrics before the raw JSON payload."""
-    flattened = scalar_metrics(metrics)
-    cards = [
-        (key, flattened[key])
-        for key in PREFERRED_METRIC_KEYS
-        if key in flattened
-    ][:4]
-    if not cards:
-        return
-
-    columns = st.columns(len(cards))
-    for column, (key, value) in zip(columns, cards):
-        column.metric(key.replace(".", " "), f"{value:.4f}")
-
-
-def display_artifact(path: Path) -> None:
-    """Display one saved JSON artifact without failing the page render."""
-    try:
-        st.json(load_json(path))
-    except Exception as error:
-        st.warning(f"Could not display {path}: {type(error).__name__}: {error}")
-
-
-def display_preview_table(table: object) -> None:
-    """Render a responsive preview across supported Streamlit versions."""
+def display_table(table: pd.DataFrame) -> None:
+    """Render a DataFrame with a compatible Streamlit width argument."""
     try:
         st.dataframe(table, width="stretch", hide_index=True)
     except TypeError:
         st.dataframe(table, use_container_width=True, hide_index=True)
 
 
-st.sidebar.header("Data intake")
-st.sidebar.caption(
-    "Upload the eight approved Olist CSV files. Use the exact filenames; "
-    "task execution is keyed by file stem."
-)
-uploaded_files = st.sidebar.file_uploader(
-    "Upload one or more CSV tables",
-    type=["csv"],
-    accept_multiple_files=True,
+def display_plot(figure_json: str) -> None:
+    """Render a Plotly figure from saved JSON."""
+    figure = pio.from_json(figure_json)
+    try:
+        st.plotly_chart(figure, width="stretch")
+    except TypeError:
+        st.plotly_chart(figure, use_container_width=True)
+
+
+def export_button(label: str, data: Any, filename: str, file_type: str) -> None:
+    """Write an artifact and expose it as a download."""
+    path = save_json(data, filename, subdirectory="exports")
+    st.download_button(label, data=path.read_bytes(), file_name=filename, mime=file_type)
+
+
+if "manager" not in st.session_state:
+    st.session_state.manager = DatasetManager()
+manager: DatasetManager = st.session_state.manager
+
+st.sidebar.header("Dataset")
+uploaded = st.sidebar.file_uploader(
+    "Upload one CSV or XLSX dataset",
+    type=["csv", "xlsx"],
+    accept_multiple_files=False,
 )
 
-if not uploaded_files:
-    st.info("Upload the approved Olist tables from the sidebar to begin.")
+if uploaded is not None:
+    upload_token = (uploaded.name, len(uploaded.getvalue()))
+    if st.session_state.get("upload_token") != upload_token:
+        manager.registry.clear()
+        manager.session = None
+        st.session_state.pop("last_execution", None)
+        st.session_state.pop("assistant_messages", None)
+        try:
+            manager.ingest(uploaded)
+            manager.clean()
+        except Exception as error:
+            st.sidebar.error(f"Could not load dataset: {error}")
+        else:
+            st.session_state.upload_token = upload_token
+            st.rerun()
+
+session = manager.session
+if session is None:
+    st.info("Upload a CSV or XLSX dataset in the sidebar to begin.")
     st.stop()
 
-frames = load_uploaded_frames(uploaded_files)
-st.sidebar.success(f"Loaded {len(frames)} validated table(s).")
+quality = session.quality_after or session.quality_before
+st.sidebar.success(session.record.name)
+st.sidebar.metric("Rows", session.record.row_count)
+st.sidebar.metric("Columns", session.record.column_count)
+st.sidebar.metric("Quality score", f"{quality.quality_score:.1f}")
 
-profile = profile_uploaded_tables(frames)
-candidates = recommend_tasks(profile)
-st.sidebar.metric("Tables loaded", len(frames))
-st.sidebar.metric("Executable tasks", len(candidates))
-
-task_options = {
-    format_task_label(candidate.name): candidate.name
-    for candidate in candidates
-}
-selected_task = None
-if task_options:
-    selected_label = st.selectbox("Select a task", list(task_options))
-    selected_task = task_options[selected_label]
-else:
-    st.info("No executable task is available for the uploaded columns.")
-
-approved = st.sidebar.checkbox(
-    "Approve running the selected approved workflow for this session."
+data_tab, explore_tab, applications_tab, assistant_tab = st.tabs(
+    ["1. Data & Quality", "2. Explore & Understand", "3. Applications & Results", "Grounded Assistant"]
 )
-st.sidebar.caption("Approval is required for both preparation and model execution.")
 
-if st.sidebar.button("Run approved preparation pipeline"):
-    if not approved:
-        st.error("Approval is required before running a pipeline.")
-    else:
-        first_name = next(iter(frames))
-        st.caption(f"Running generic preparation on: {first_name}")
-        try:
-            with st.spinner("Running generic preparation..."):
-                context = run_generic_pipeline(frames[first_name], name=first_name)
-        except Exception as error:
-            st.error(f"Preparation failed: {type(error).__name__}: {error}")
-        else:
-            report = context["eda_report"]
-            prepared = context["frame"]
-            st.metric("Rows before", report.summary.row_count)
-            st.metric("Columns before", report.summary.column_count)
-            st.metric("Rows after cleaning", len(prepared))
-            st.metric("Columns after cleaning", len(prepared.columns))
-            with st.expander("Raw EDA summary JSON"):
-                st.json(
-                    {
-                        name: table.to_dict(orient="records")
-                        for name, table in {
-                            "numeric": report.summary.numeric,
-                            "categorical": report.summary.categorical,
-                            "datetime": report.summary.datetime,
-                            "text": report.summary.text,
-                            "missing": report.summary.missing,
-                        }.items()
-                    }
-                )
+with data_tab:
+    st.subheader("Automatic profiling and safe cleaning")
+    st.caption("Safe transformations were applied automatically. The original dataset is preserved in memory.")
+    col1, col2, col3, col4 = st.columns(4)
+    col1.metric("Rows before", session.cleaning_result.quality_comparison["rows_before"] if session.cleaning_result else session.record.row_count)
+    col2.metric("Rows after", session.record.row_count)
+    col3.metric("Missing cells", quality.missing_cells)
+    col4.metric("Duplicate rows", quality.duplicate_rows)
 
-if st.sidebar.button("Run selected task"):
-    if not approved:
-        st.error("Approval is required before running a task.")
-    elif not selected_task:
-        st.error("No executable recommended task is available.")
-    else:
-        try:
-            with st.spinner(f"Running {format_task_label(selected_task)}..."):
-                result = run_selected_task(selected_task, frames, approved=approved)
-        except (ValueError, PermissionError, KeyError) as error:
-            st.error(str(error))
-        except Exception as error:
-            st.error(f"Task execution failed: {type(error).__name__}: {error}")
-        else:
-            result["tables"] = {
-                name: preview_table(table)
-                for name, table in result["tables"].items()
+    with st.expander("Schema and inferred roles", expanded=True):
+        display_table(pd.DataFrame([column.__dict__ for column in session.schema.columns]))
+        display_table(pd.DataFrame([item.__dict__ for item in session.role_inference.suggestions]))
+
+    with st.expander("Cleaning report"):
+        st.json(
+            {
+                "applied": [item.to_dict() for item in session.cleaning_result.applied] if session.cleaning_result else [],
+                "skipped": [item.to_dict() for item in session.cleaning_result.skipped] if session.cleaning_result else [item.to_dict() for item in session.cleaning_plan if not item.safe],
+                "changes": session.cleaning_result.changes if session.cleaning_result else {},
+                "quality": session.cleaning_result.quality_comparison if session.cleaning_result else {},
             }
-            result["task"] = selected_task
-            st.session_state["last_result"] = result
-            st.success(f"Completed {format_task_label(selected_task)}.")
-
-overview_tab, tasks_tab, results_tab, artifacts_tab = st.tabs(
-    ["Overview", "Tasks", "Results", "Artifacts"]
-)
-
-with overview_tab:
-    st.subheader("Dataset overview")
-    st.caption(
-        "Union profile across all uploaded tables; column-level table provenance "
-        "is not retained in the merged profile."
-    )
-    profile_columns = st.columns(3)
-    profile_columns[0].metric("Tables", len(frames))
-    profile_columns[1].metric("Union columns", len(profile.columns))
-    profile_columns[2].metric("Executable tasks", len(candidates))
-    with st.expander("Union profile JSON"):
-        st.json(profile.to_dict())
-
-with tasks_tab:
-    st.subheader("Recommended executable tasks")
-    st.caption(
-        "Recommendations use union columns; execution still requires the approved "
-        "Olist table filenames. Missing-table errors are shown at run time."
-    )
-    for candidate in candidates:
-        st.markdown(
-            f"**{format_task_label(candidate.name)}** — "
-            f"confidence {candidate.confidence:.0%}"
-        )
-        st.caption(
-            f"{candidate.rationale} Validation: {candidate.split_strategy}. "
-            f"Metrics: {', '.join(candidate.metrics)}."
         )
 
-with results_tab:
-    last_result = st.session_state.get("last_result")
-    if not last_result:
-        st.info("Run an approved task from the sidebar to see results here.")
-    else:
-        task_name = str(last_result["task"])
-        st.subheader(f"{format_task_label(task_name)} results")
-        display_metric_cards(dict(last_result["metrics"]))
-        with st.expander("Raw metrics JSON"):
-            st.json(last_result["metrics"])
+    destructive_actions = [item for item in session.cleaning_plan if not item.safe]
+    if destructive_actions:
+        st.subheader("Destructive cleaning approval")
+        selected_actions = st.multiselect(
+            "Approve specific destructive actions",
+            options=[item.action for item in destructive_actions],
+            format_func=lambda value: f"{value} — {next(item.reason for item in destructive_actions if item.action == value)}",
+        )
+        if st.button("Apply approved destructive cleaning"):
+            try:
+                manager.clean(approved_actions=set(selected_actions))
+            except Exception as error:
+                st.error(f"Cleaning failed: {error}")
+            else:
+                st.success("Cleaning updated the working dataset.")
+                st.rerun()
 
-        st.subheader("Grounded interpretation")
-        st.write(last_result["interpretation"])
+    st.subheader("Confirm analytical roles")
+    all_columns = [str(column) for column in session.frame.columns]
+    target_options = [None, *all_columns]
+    default_target = session.role_inference.target_candidates[0] if session.role_inference.target_candidates else None
+    target = st.selectbox(
+        "Supervised target",
+        options=target_options,
+        index=target_options.index(default_target) if default_target in target_options else 0,
+    )
+    features = st.multiselect(
+        "Relevant feature columns",
+        options=all_columns,
+        default=session.role_inference.feature_candidates,
+    )
+    datetime_column = st.selectbox(
+        "Datetime column",
+        options=target_options,
+        index=target_options.index(session.role_inference.datetime_candidates[0]) if session.role_inference.datetime_candidates and session.role_inference.datetime_candidates[0] in target_options else 0,
+    )
+    text_columns = st.multiselect(
+        "Text columns",
+        options=all_columns,
+        default=session.role_inference.text_candidates,
+    )
+    if st.button("Confirm roles"):
+        try:
+            manager.confirm_roles(
+                target=target,
+                features=features,
+                datetime_column=datetime_column,
+                text_columns=text_columns,
+            )
+        except Exception as error:
+            st.error(f"Role confirmation failed: {error}")
+        else:
+            st.success("Roles confirmed and stored for this session.")
 
-        with st.expander("Saved files for this run"):
-            st.json(last_result["artifacts"])
+    with st.expander("Working dataset preview"):
+        display_table(session.frame.head(100))
 
-        for name, table in last_result["tables"].items():
-            st.subheader(name.replace("_", " ").title())
-            display_preview_table(table)
-            if len(table) == MAX_PREVIEW_ROWS:
-                st.caption(
-                    f"Showing {MAX_PREVIEW_ROWS} rows; full results are saved in artifacts."
+with explore_tab:
+    st.subheader("Automatic EDA and deterministic findings")
+    if st.button("Run automatic analysis") or session.eda is not None:
+        if session.eda is None:
+            with st.spinner("Computing statistics and findings..."):
+                manager.analyze()
+        eda = session.eda
+        st.metric("Numeric columns", len(eda.numeric_summary))
+        st.metric("Categorical columns", len(eda.categorical_summary))
+        st.metric("Findings", len(eda.findings))
+
+        for finding in eda.findings:
+            with st.expander(f"{finding.category}: {finding.statement}"):
+                st.json(finding.to_dict())
+
+        if not eda.numeric_summary.empty:
+            st.caption("Numeric summary")
+            display_table(eda.numeric_summary)
+        if not eda.correlations.empty:
+            st.caption("Correlations")
+            display_table(eda.correlations)
+
+        for key, figure_json in list(eda.plots.items())[:8]:
+            st.caption(key)
+            try:
+                display_plot(figure_json)
+            except Exception as error:
+                st.warning(f"Could not render {key}: {error}")
+
+        export_button("Export EDA JSON", eda.to_dict(), "eda_results.json", "application/json")
+        csv_path = export_csv(eda.numeric_summary, "numeric_summary.csv")
+        st.download_button(
+            "Export numeric summary CSV",
+            data=csv_path.read_bytes(),
+            file_name="numeric_summary.csv",
+            mime="text/csv",
+        )
+
+with applications_tab:
+    st.subheader("Application catalogue")
+    st.caption("Scores are deterministic feasibility indicators, not accuracy estimates or probabilities of success.")
+    compatibility_results = rank_applications(
+        session.frame,
+        schema=session.schema,
+        quality=quality,
+        roles=session.confirmed_roles,
+    )
+    compatibility_dicts = [result.model_dump(mode="json") for result in compatibility_results]
+    options = {
+        f"{get_application(result.application_id).name} — {result.status.value} ({result.score:.0%})": result.application_id
+        for result in compatibility_results
+    }
+    selected_id = st.selectbox("Select an application", options=list(options)) if options else None
+
+    if selected_id:
+        selected_result = next(item for item in compatibility_results if item.application_id == selected_id)
+        spec = get_application(selected_id)
+        st.markdown(f"**{spec.purpose}**")
+        st.caption(f"Status: {selected_result.status.value}. Score: {selected_result.score:.2f}")
+        st.write("Reasons: " + "; ".join(selected_result.reasons))
+        if selected_result.needs_confirmation:
+            st.warning("Needs confirmation: " + "; ".join(selected_result.needs_confirmation))
+        if selected_result.missing:
+            st.warning("Missing: " + "; ".join(selected_result.missing))
+
+        st.subheader("Execution approval")
+        application_approved = st.checkbox("Approve running this application")
+        model_training_approved = st.checkbox("Approve model training for this application")
+        target_confirmed = st.checkbox("Confirm the selected target column")
+        features_confirmed = st.checkbox("Confirm the selected feature columns")
+        approval = ApplicationApproval(
+            application_approved=application_approved,
+            model_training_approved=model_training_approved,
+            target_confirmed=target_confirmed,
+            features_confirmed=features_confirmed,
+        )
+
+        if st.button("Run selected application"):
+            with st.spinner(f"Running {spec.name}..."):
+                result = execute_application(
+                    selected_id,
+                    session.frame,
+                    session.confirmed_roles,
+                    approval,
+                    compatibility=selected_result,
                 )
+            st.session_state.last_execution = result.model_dump(mode="json")
+            save_json(
+                result.model_dump(mode="json"),
+                f"{selected_id}_result.json",
+                subdirectory=session.record.dataset_id,
+            )
 
-with artifacts_tab:
-    st.subheader("Saved artifacts")
-    artifact_files = sorted(
-        [
-            *ARTIFACT_ROOT.glob("*/metrics.json"),
-            *ARTIFACT_ROOT.glob("*/interpretation.json"),
-        ]
-    )
-    if not artifact_files:
-        st.info("No saved metrics or interpretation artifacts yet.")
-    for path in artifact_files:
-        label = f"{path.parent.name} / {path.stem.replace('_', ' ').title()}"
-        with st.expander(label):
-            st.caption(str(path))
-            display_artifact(path)
+    last_execution = st.session_state.get("last_execution")
+    if last_execution:
+        st.subheader("Last execution result")
+        st.metric("Status", last_execution["status"])
+        for message in last_execution.get("messages", []):
+            st.caption(message)
+        for key, value in last_execution.get("metrics", {}).items():
+            if isinstance(value, (int, float)) and not isinstance(value, bool):
+                st.metric(key, f"{value:.4f}")
+        with st.expander("Metrics and artifacts"):
+            st.json(last_execution)
+        export_button("Export execution JSON", last_execution, "application_result.json", "application/json")
+
+with assistant_tab:
+    st.subheader("Grounded conversational exploration")
+    st.caption("Live Groq calls stay disabled unless you explicitly enable them and approve the model.")
+    allow_live = st.checkbox("Allow a live Groq call for the next question")
+    approved_model = st.text_input("Approved Groq model", value="")
+    if allow_live and not approved_model:
+        st.warning("Enter the explicitly approved model name to allow a live call.")
+
+    finding_options = [None]
+    if session.eda:
+        finding_options.extend([finding.id for finding in session.eda.findings])
+    selected_finding_id = st.selectbox("Optional finding to explain", options=finding_options)
+    selected_finding = None
+    if selected_finding_id and session.eda:
+        selected_finding = next(
+            finding.to_dict() for finding in session.eda.findings if finding.id == selected_finding_id
+        )
+
+    if "assistant_messages" not in st.session_state:
+        st.session_state.assistant_messages = []
+    for message in st.session_state.assistant_messages:
+        with st.chat_message(message["role"]):
+            st.write(message["content"])
+
+    question = st.chat_input("Ask about the computed profile, findings, or applications")
+    if question:
+        st.session_state.assistant_messages.append({"role": "user", "content": question})
+        client = GroqClient(approved_model=approved_model or None) if allow_live else None
+        service = GenAIService(client)
+        context = manager.context()
+        context["compatibility_results"] = compatibility_dicts
+        response: AssistantResponse = service.ask(
+            question,
+            context,
+            compatibility_results=compatibility_dicts,
+            finding=selected_finding,
+            allow_live=allow_live,
+        )
+        st.session_state.assistant_messages.append({"role": "assistant", "content": response.answer})
+        st.session_state.assistant_messages.append({"role": "assistant", "content": f"Mode: {response.mode}; Sources: {', '.join(response.sources)}"})
+        st.rerun()
+
+with st.sidebar.expander("Exports"):
+    export_button("Export session context JSON", manager.context(), "session_context.json", "application/json")
+    report_sections: list[tuple[str, Any]] = [
+        ("Dataset", manager.context()["dataset"]),
+        ("Quality", quality.to_dict()),
+        ("Findings", [finding.to_dict() for finding in session.eda.findings] if session.eda else []),
+    ]
+    path = export_html("MarketMind Report", report_sections, "marketmind_report.html")
+    st.download_button("Export HTML report", data=path.read_bytes(), file_name="marketmind_report.html", mime="text/html")

@@ -67,7 +67,7 @@ def run_workflow_from_frames(
     *,
     artifact_root: Path = ARTIFACT_ROOT,
 ) -> WorkflowResult:
-    """Run the approved end-to-end workflow against loaded tables."""
+    """Run the legacy end-to-end workflow against loaded Olist tables."""
     tables = clean_tables(frames)
     profiles = [
         profile_dataframe(frame, name=name) for name, frame in tables.items()
@@ -156,6 +156,6 @@ def run_full_workflow(
     raw_directory: str | Path = "data/raw/olist",
     artifact_root: Path = ARTIFACT_ROOT,
 ) -> WorkflowResult:
-    """Load the approved Olist CSV directory and run the full workflow."""
+    """Load the optional Olist CSV directory and run the legacy workflow."""
     frames = load_csv_directory(raw_directory)
     return run_workflow_from_frames(frames, artifact_root=artifact_root)

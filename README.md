@@ -1,82 +1,91 @@
 # MarketMind
 
-MarketMind is a local, domain-aware data intelligence platform that turns approved CSV datasets into reproducible profiles, task recommendations, model results, and grounded interpretations. The current MVP is deliberately focused on the Olist Brazilian e-commerce dataset, while the banking domain is represented by a documented adapter contract with execution disabled.
+> **Status:** The dataset-agnostic platform core is implemented through milestones 1–14, with Olist isolation implemented under milestone 15. Real-dataset integration validation is still pending owner-supplied or explicitly approved datasets. Groq is optional and disabled by default; the application works without it.
 
-This project emphasizes controlled workflows: no AutoML, no silent dataset generation, no unapproved external services, and no invented interpretation. Every result shown in the dashboard or written to `artifacts/` comes from an executed local pipeline.
+MarketMind is a local data intelligence platform for exploring **one CSV or XLSX dataset at a time**. It validates and profiles uploaded data, performs safe automatic cleaning, generates exploratory analysis and deterministic findings, offers optional grounded conversational exploration, and executes only predefined analytical or machine-learning applications after explicit user approval.
 
-## 1. Problem statement
+The platform is dataset-agnostic: there are no required filenames, fixed schemas, domain-specific columns, or Olist-specific defaults in the default workflow. Olist is retained only as an optional historical example and regression case.
 
-Business teams often jump from raw tables straight to models, skipping validation, profiling, leakage-aware feature design, baseline comparison, and result grounding. That produces impressive-looking demos that are hard to trust or explain.
+## 1. Product scope
 
-MarketMind addresses this by providing a transparent path:
-
-```text
-raw data → validation → profiling → domain detection → approved execution → evaluation → grounded interpretation
-```
-
-The platform is designed for demonstration and interview discussion, not as a production SaaS system.
-
-## 2. Key features
-
-- Domain-independent ingestion, profiling, validation, cleaning, SQLite storage, registries, and pipeline execution in `src/core/` and `src/data/`.
-- Olist-specific rules isolated in `src/domains/ecommerce/`; banking remains contract-only in `src/domains/banking/`.
-- Rule-based task recommender with executable-task filtering.
-- Four approved ML workflows: customer segmentation, churn prediction, daily sales forecasting, and review sentiment classification.
-- Time-based evaluation for churn and forecasting.
-- PR-AUC prevalence baselines, forecast zero-row accounting, and explicit split metadata.
-- Artifact-only GenAI interpretation with a deterministic fallback; no provider or API key is required.
-- Streamlit dashboard with upload validation, explicit approval gate, tabs, metric cards, result previews, and artifact discovery.
-- Local-only data and artifacts; no datasets, credentials, or generated outputs are tracked in Git.
-
-## 3. Technical architecture
-
-MarketMind uses a layered Python architecture with domain adapters:
+The implemented flow is:
 
 ```text
-CSV files / Streamlit uploads
-        ↓
-src/data/loader.py + validator.py
-        ↓
-src/core/profiling.py + registry.py + recommender.py + pipeline.py
-        ↓
-src/analysis/eda.py + reports.py
-        ↓
-src/domains/ecommerce/cleaning.py + features.py
-        ↓
-src/features/builders.py
-        ↓
-src/models/*
-        ↓
-artifacts/* (metrics, predictions, reports, interpretations)
-        ↓
-src/genai/interpreter.py + src/dashboard/app.py
+upload → validation → schema/role inference → quality assessment
+→ safe cleaning → approved destructive cleaning → EDA/findings
+→ compatibility → approval → predefined execution → results/exports
 ```
 
-Ownership rules:
+Key boundaries:
 
-- Generic modules do not contain Olist or banking business rules.
-- Domain adapters own detection, task recommendations, feature definitions, and evaluation contracts.
-- Model modules own training and evaluation only for approved tasks.
-- GenAI may summarize saved artifacts only.
-- The dashboard calls approved modules and contains no business logic.
+- One active dataset at a time; uploading a new file in the dashboard clears the previous session state.
+- CSV and XLSX are the initial input formats (`load_table` rejects other suffixes).
+- Automated profiling, cleaning, EDA, and deterministic findings work without Groq.
+- No model trains merely because a dataset was uploaded or cleaned.
+- Compatibility scores are calculated by Python rules in `src/applications/compatibility.py`, never by Groq.
+- Groq may only explain approved artifacts and computed findings.
+- Raw dataset rows are **not** sent to Groq by default; `sanitize_context()` removes known row-level keys.
+- No live Groq calls occur in the default path. A live call requires `allow_live=True`, a configured key/model, and an approved model where one is supplied.
 
-See `docs/ARCHITECTURE.md` for the diagram and module responsibilities.
+## 2. Implemented capabilities
 
-## 4. Technology stack
+### Data and quality (`1. Data & Quality` tab)
 
-Validated environment: Python `3.13.13`, pandas `3.0.3`, NumPy `2.4.6`, scikit-learn `1.8.0`, Plotly `7.2.0`, Streamlit `1.60.0`, pytest `9.2.0`, SQLite via Python standard library.
+- Upload one CSV or XLSX file from the sidebar.
+- `DatasetManager.ingest()` loads the file, validates generic structure, registers it with an in-memory `DatasetRegistry`, infers schema/roles, assesses quality, and builds a cleaning plan.
+- Safe cleaning runs automatically through `DatasetManager.clean()`; destructive actions are skipped until explicitly approved.
+- The dashboard shows schema, role suggestions, applied/skipped cleaning actions, computed quality comparison, and the working-frame preview.
+- Destructive cleaning approval is separate: select actions and click **Apply approved destructive cleaning**.
+- Target, feature, datetime, and text roles are stored only after **Confirm roles** calls `DatasetManager.confirm_roles()`.
 
-Declared minimum dependencies in `requirements.txt`:
+### Exploration (`2. Explore & Understand` tab)
 
-- pandas, NumPy, scikit-learn
-- Plotly, Streamlit
+- `DatasetManager.analyze()` calls `run_eda()` to compute numeric and categorical summaries, Pearson correlations, 1.5×IQR outlier values, early/late datetime trends, deterministic findings, and Plotly JSON figures.
+- Findings are generated from computed profile, quality, and EDA outputs only.
+- EDA runs without Groq. The dashboard offers JSON and CSV downloads for computed results.
+
+### Applications (`3. Applications & Results` tab)
+
+- `rank_applications()` scores all 16 catalogue applications with deterministic Python rules and hard eligibility gates.
+- Status labels are `ready`, `limited`, `needs_information`, and `unsupported`. Scores are feasibility indicators, not accuracy estimates.
+- `execute_application()` enforces approval gates before any execution. Model-based applications require separate model-training approval; supervised applications require confirmed target and features; forecasting requires a confirmed datetime and target.
+- Automatic applications return aggregate artifacts only. Model-based applications use scikit-learn directly inside `src/applications/executor.py`.
+- Execution results are saved under `artifacts/<dataset_id>/` and exposed as a JSON download.
+
+### Grounded assistant (`Grounded Assistant` tab)
+
+- `GenAIService.ask()` returns deterministic fallback by default.
+- A live call is opt-in via **Allow a live Groq call for the next question**; the dashboard also asks for an approved model name.
+- Live responses are parsed into Pydantic schemas, checked by `validate_grounding()`, and replaced by fallback if validation fails.
+- Live mode has not been used in this project; no API charges or external-model results are claimed.
+
+### Exports and persistence
+
+- Dashboard downloads: EDA JSON, numeric-summary CSV, application-result JSON, session-context JSON, and an HTML report.
+- Programmatic helpers: `src/core/exports.py` provides `export_csv()`, `export_json()`, `render_html_report()`, and `export_html()`; `src/core/artifacts.py` provides `artifact_path()`, `save_json()`, `load_json()`, and `save_dataframe()`.
+- `DatasetManager.persist_dataset()` and `load_persisted()` use the local SQLite database at `data/processed/marketmind.db`.
+
+## 3. Approved technology stack
+
+- Python
+- Pandas
+- NumPy
+- Scikit-learn
+- Plotly
+- Streamlit
+- SQLite
+- Git and GitHub
 - pytest
-- SQLite from the Python standard library
-- python-dotenv is retained as an approved optional configuration helper, but current GenAI interpretation does not read environment variables
+- python-dotenv
+- Pydantic
+- openpyxl for XLSX ingestion
+- Groq SDK for structured JSON language understanding and explanation
 
-No PostgreSQL, Docker, Kubernetes, cloud services, orchestration framework, AutoML system, or external LLM provider is used in the demonstrable MVP.
+Prohibited unless explicitly approved: PostgreSQL, Docker, Kubernetes, unnecessary microservices or cloud infrastructure, autonomous agents, agent frameworks, LangGraph, tool calling, function calling, dynamic Python generation, arbitrary code execution, orchestration frameworks, plugin marketplaces, universal AutoML, multi-table processing in the initial version, and PDF reports.
 
-## 5. Project directory structure
+XGBoost, PyTorch, NLTK, Hugging Face Transformers, `xlrd`, market-basket libraries, and PDF libraries are not enabled by this revision.
+
+## 4. Repository layout
 
 ```text
 market-mind/
@@ -84,141 +93,31 @@ market-mind/
 ├── README.md
 ├── requirements.txt
 ├── .env.example
+├── .gitignore
 ├── src/
+│   ├── config.py
 │   ├── core/
-│   │   ├── application.py
-│   │   ├── artifacts.py
-│   │   ├── pipeline.py
-│   │   ├── profiling.py
-│   │   ├── recommender.py
-│   │   ├── registry.py
-│   │   └── steps.py
 │   ├── data/
-│   │   ├── cleaner.py
-│   │   ├── loader.py
-│   │   ├── storage.py
-│   │   └── validator.py
 │   ├── analysis/
-│   │   ├── eda.py
-│   │   └── reports.py
-│   ├── domains/
-│   │   ├── base.py
-│   │   ├── ecommerce/
-│   │   │   ├── adapter.py
-│   │   │   ├── cleaning.py
-│   │   │   ├── features.py
-│   │   │   └── tasks.py
-│   │   └── banking/
-│   │       └── adapter.py
-│   ├── features/
-│   │   └── builders.py
-│   ├── genai/
-│   │   ├── interpreter.py
-│   │   └── prompts.py
+│   ├── applications/
 │   ├── models/
-│   │   ├── churn.py
-│   │   ├── evaluation.py
-│   │   ├── forecasting.py
-│   │   ├── nlp.py
-│   │   └── segmentation.py
-│   └── dashboard/
-│       ├── app.py
-│       └── workflow.py
+│   ├── genai/
+│   ├── dashboard/
+│   └── domains/
 ├── tests/
 ├── docs/
-│   ├── ARCHITECTURE.md
-│   ├── DEMO_GUIDE.md
-│   ├── DEVELOPMENT_LOG.md
-│   ├── DOMAIN_ADAPTERS.md
-│   ├── EXECUTION_FLOW.md
-│   ├── MILESTONES.md
-│   ├── PORTFOLIO.md
-│   └── VALIDATION_RESULTS.md
-├── data/raw/olist/          # local only, Git-ignored
-├── data/processed/          # local only, Git-ignored
-└── artifacts/               # local only, Git-ignored
+├── data/
+│   ├── raw/
+│   ├── processed/
+│   └── integration/
+└── artifacts/
 ```
 
-## 6. Complete application workflow
+`data/` and `artifacts/` are local-only and Git-ignored. Secrets, raw datasets, processed datasets, and generated outputs must never be committed.
 
-### Dashboard workflow
+See `docs/ARCHITECTURE.md` for the implemented-module map and layer ownership rules.
 
-```text
-upload CSVs → validate structure → profile union of columns → detect domain
-→ recommend executable tasks → approve → run preparation or selected task
-→ display metrics and interpretation → save artifacts
-```
-
-The dashboard enforces upload limits, duplicate-filename rejection, parse/validation errors, explicit execution approval, 1,000-row result previews, and guarded artifact display.
-
-### Full local workflow
-
-```text
-load eight Olist CSVs → clean via Olist rules → profile cleaned tables
-→ recommend tasks → generate EDA artifacts → run four models
-→ save metrics/predictions → generate grounded interpretations
-```
-
-Run this from the repository root:
-
-```powershell
-python -c "from src.core.application import run_full_workflow; run_full_workflow()"
-```
-
-Dashboard uploads are validated with `src/data/validator.py`; the full local workflow assumes the approved files are already present and applies domain cleaning before profiling.
-
-## 7. ML models and algorithms used
-
-| Task | Algorithm | Target / output | Validation | Key features |
-|---|---|---|---|---|
-| Segmentation | KMeans | Three behavioral customer clusters | Unsupervised; silhouette only | RFM: recency, frequency, monetary value, average order value |
-| Churn | Class-weighted logistic regression | Inactivity churn for `customer_unique_id` | 180-day snapshot panels; two train snapshots, one test snapshot; no overlapping label windows | RFM plus tenure, observed only before the prediction window |
-| Forecasting | Scaled Ridge regression | Next-day daily revenue | Chronological date-boundary split; one-day horizon | Past lags, rolling mean, calendar features |
-| Review sentiment | TF-IDF + logistic regression | Rating-derived positive review label (`review_score >= 4`) | Stratified random split after normalized-text deduplication | Portuguese review text, accents stripped, unigrams and bigrams |
-
-Churn uses the approved definition: 180-day observation window, 180-day prediction window, canceled and unavailable orders excluded, and no competitor purchases observable.
-
-## 8. Actual evaluation results
-
-Measured after audit remediation on the approved local Olist files. No synthetic data was used.
-
-| Task | Actual measured result | Appropriate baseline | Interpretation |
-|---|---|---|---|
-| Segmentation | Silhouette `0.7192`; clusters `2,856 / 89,102 / 3,025` | No ground truth | Strong structural separation, but not business truth |
-| Churn | ROC-AUC `0.5809`, PR-AUC `0.9897`, F1 `0.7730`, accuracy `0.6324`, precision `0.9897`, recall `0.6342` | Positive rate / no-skill PR-AUC `0.9871`; always-positive accuracy `0.9871`, F1 `0.9935` | PR-AUC is only `0.0026` above baseline; weak practical ranking, useful only as a high-confidence shortlist |
-| Forecasting | MAE `5471.07`, RMSE `6757.47`, MAPE `46.92%` | Lag-1 persistence MAE `6288.12`, RMSE `8064.85`, MAPE `24.82%` | Ridge improves absolute error but is materially worse on relative error |
-| Review sentiment | F1 `0.9063`, ROC-AUC `0.9470`, PR-AUC `0.9618`, accuracy `0.8890` | Positive-rate baseline `0.6144` | Strong rating-derived review classification, not independently validated sentiment |
-
-Forecast MAE and RMSE use all 145 test rows. MAPE uses 141 nonzero rows; 4 zero-revenue rows are excluded from MAPE only. Churn train/test customer overlap is 374 customers (`1.06%` of test rows); a novel-customer subset gives F1 `0.7728`.
-
-Historical pre-audit metrics, including churn PR-AUC `0.9900`, are superseded and must not be quoted as meaningful validated performance. See `docs/VALIDATION_RESULTS.md` for methodology, diagnostics, and limitations.
-
-## 9. Dataset information and attribution
-
-Source: Olist Brazilian E-Commerce dataset from the approved repository:
-
-`https://github.com/olist/work-at-olist-data/tree/master/datasets`
-
-Required files in `data/raw/olist/`:
-
-```text
-olist_customers_dataset.csv
-olist_orders_dataset.csv
-olist_order_items_dataset.csv
-olist_order_payments_dataset.csv
-olist_order_reviews_dataset.csv
-olist_products_dataset.csv
-olist_sellers_dataset.csv
-product_category_name_translation.csv
-```
-
-Use the exact filenames because dashboard task execution keys tables by file stem. `olist_geolocation_dataset.csv` is intentionally deferred.
-
-Validated row counts: customers `99,441`, orders `99,441`, order items `112,650`, payments `103,886`, reviews `99,224`, products `32,951`, sellers `3,095`, category translations `71`. Order dates span `2016-09-04` to `2018-10-17`.
-
-The dataset is local-only and Git-ignored. Review upstream license and attribution terms before redistributing it.
-
-## 10. Installation and setup
+## 5. Setup and run
 
 Run all commands from the repository root.
 
@@ -227,69 +126,48 @@ python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 python -m pytest -q
-```
-
-Current suite result: `133 passed, 1 warning`. The warning comes from the external `anyio` pytest plugin.
-
-Place the eight approved Olist CSV files in `data/raw/olist/`. Do not commit them. `.env` is not required; `.env.example` only documents placeholders for a possible future approved GenAI provider and is not currently read by the application.
-
-## 11. How to run the application
-
-Full local workflow:
-
-```powershell
-python -c "from src.core.application import run_full_workflow; run_full_workflow()"
-```
-
-Streamlit dashboard:
-
-```powershell
 streamlit run src/dashboard/app.py
 ```
 
-Generated files appear under:
+Do not quote a test result unless it was actually produced in the current environment. Reported implementation-checkpoint results are recorded in `docs/DEVELOPMENT_LOG.md`.
+
+Groq is optional. For future live use, copy `.env.example` to `.env` and configure:
 
 ```text
-artifacts/eda/
-artifacts/segmentation/
-artifacts/churn/
-artifacts/forecasting/
-artifacts/review_sentiment/
+GROQ_ENABLED
+GROQ_API_KEY
+GROQ_MODEL
+GROQ_TIMEOUT_SECONDS
 ```
 
-See `docs/DEMO_GUIDE.md` for a guided demonstration.
+Never commit `.env` or expose secret values. Live calls remain disabled in the default path until configuration and explicit model approval are in place. Until then, the application remains fully functional with deterministic fallback.
 
-## 12. Screenshot placeholders
+## 6. Current implementation status
 
-Screenshots are not committed because this repository is text-first and the dashboard is local. Add real captures under `docs/assets/` when desired.
+- Milestones 1–14 are implemented in the dataset-agnostic codebase.
+- Milestone 15 (Olist isolation) is implemented: default ingestion, analysis, applications, and dashboard do not require Olist files, schemas, columns, metrics, or tasks.
+- Milestone 16 (integration testing with structurally different real datasets) is **pending** because no owner-supplied or explicitly approved real datasets were provided.
+- Milestone 17 (final documentation and checkpoint) is in progress. Git operations still require explicit owner confirmation.
+- Historical Olist work is retained for optional demonstration and regression testing only. It is not evidence of validation for the revised platform.
+- Historical Olist results are preserved in `docs/VALIDATION_RESULTS.md` behind a historical-only banner.
 
-| Placeholder path | Intended capture |
-|---|---|
-| `docs/assets/dashboard-overview.png` | Sidebar upload, overview tab, and profile summary |
-| `docs/assets/dashboard-recommendations.png` | Recommended executable tasks and approval checkbox |
-| `docs/assets/dashboard-churn-results.png` | Churn metric cards, interpretation, and artifact paths |
-| `docs/assets/dashboard-artifacts.png` | Saved metrics and interpretation artifacts |
+## 7. Governance
 
-Do not add fabricated screenshots or synthetic result panels.
+`AGENTS.md` is the controlling project document. Routine implementation is authorized within the approved scope. Major architecture, scope, dataset, security, cost, and external-service decisions require owner input.
 
-## 13. Known limitations and future improvements
+Commits and pushes occur only at major checkpoints after explicit owner confirmation. A proposed commit message alone is not permission to commit or push.
 
-- Churn is inactivity-based, not contractual; competitor purchases are unobservable, and 96.96% of valid customers made one purchase.
-- Forecasting is one-step daily revenue with no external demand drivers; relative error is poor on low-revenue days.
-- Sentiment labels are rating-derived, not independently annotated sentiment; reviews without text are excluded.
-- Bank adapter is documented only; no banking ML is executed.
-- GenAI uses deterministic artifact-only fallback unless a provider is explicitly approved and implemented.
-- Exact dashboard filename requirements are documented but not enforced by the recommender; missing-table errors appear at execution.
-- Future work should focus on calibrated churn baselines, forecast error analysis, temporal sentiment validation, and optional provider integration only after owner approval.
+## 8. Documentation index
 
-## 14. Governance and portfolio aids
-
-`AGENTS.md` is the controlling project document. Commits and pushes occur only at major checkpoints after explicit owner confirmation. Last pushed checkpoint: `665bba9` (`validated Olist workflows and kept dashboard responsive..`).
-
-Portfolio and interview material:
-
-- `docs/ARCHITECTURE.md`: system architecture and module map.
-- `docs/EXECUTION_FLOW.md`: end-to-end flow diagrams.
-- `docs/VALIDATION_RESULTS.md`: actual metrics, baselines, and diagnostics.
-- `docs/DEMO_GUIDE.md`: practical showcase script.
-- `docs/PORTFOLIO.md`: resume description, highlights, and interview preparation.
+- `docs/ARCHITECTURE.md` — implemented-module map, architecture, and ownership rules.
+- `docs/EXECUTION_FLOW.md` — actual functions, dashboard flow, and approval boundaries.
+- `docs/MILESTONES.md` — 17 approved milestones with current status.
+- `docs/APPLICATION_CATALOGUE.md` — 16 application contracts, gates, and compatibility rules.
+- `docs/GROQ_INTEGRATION.md` — actual schemas, sanitization, validation, fallback, and live-call gates.
+- `docs/CLEANING_POLICY.md` — actual safe and approval-gated cleaning actions.
+- `docs/TEST_DATASETS.md` — real-dataset validation policy; integration validation pending.
+- `docs/DEVELOPMENT_LOG.md` — development history and the 2026-11-30 implementation entry.
+- `docs/DOMAIN_ADAPTERS.md` — legacy/optional Olist and banking adapters.
+- `docs/VALIDATION_RESULTS.md` — historical-only Olist results; generic validation pending.
+- `docs/DEMO_GUIDE.md` — actual app flow; real-dataset demo awaits owner-supplied data.
+- `docs/PORTFOLIO.md` — implemented-but-not-real-dataset-validated narrative.

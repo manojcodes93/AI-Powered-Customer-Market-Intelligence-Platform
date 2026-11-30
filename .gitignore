@@ -21,5 +21,6 @@ htmlcov/
 .vscode/
 data/raw/
 data/processed/
+data/integration/
 artifacts/
 *.db

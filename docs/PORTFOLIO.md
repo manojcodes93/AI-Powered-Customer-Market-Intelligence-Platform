@@ -1,132 +1,90 @@
-# MarketMind Portfolio Guide
+# MarketMind Portfolio Narrative
 
-This guide contains resume-ready wording, project highlights, and interview preparation material based only on the implemented application and validated results.
+> **Status:** Implemented, but not validated on owner-approved real datasets. This narrative describes current code capabilities only. No dataset-agnostic model performance is claimed, and historical Olist metrics are not validation of this scope.
 
 ## Resume project description
 
-**MarketMind — Domain-Aware Data Intelligence Platform**
+**MarketMind — Dataset-Agnostic Data Intelligence Platform (Implemented; real-dataset validation pending)**
 
-Built a local Python platform that ingests approved Olist e-commerce CSV data, profiles and validates it, recommends analytical tasks through domain adapters, and executes four governed ML workflows: RFM segmentation, inactivity churn prediction, daily revenue forecasting, and rating-derived review classification. Designed layered architecture with generic core/data modules, Olist and banking adapters, leakage-aware feature builders, time-based evaluation, baseline reporting, artifact persistence, deterministic artifact-grounded interpretation, and a Streamlit dashboard with approval controls and responsive result previews. Validated the full workflow on 99,441 Olist orders and documented both useful signals and important model limitations.
+Built a local Python platform that accepts one CSV or XLSX dataset at a time, validates and profiles data quality, infers schema and semantic roles, applies safe automatic cleaning, generates EDA and deterministic findings, and supports grounded conversational exploration through optional non-agentic Groq integration. Implemented a predefined analytical/ML application catalogue with deterministic compatibility scoring, hard eligibility gates, explicit cleaning and execution approvals, scikit-learn-based execution, local artifacts, CSV/HTML/JSON exports, and a Streamlit dashboard with three product sections plus an assistant tab. The generic path is dataset-agnostic; Olist remains an optional historical example.
 
-## Five strong project highlights
+## Implemented highlights
 
-1. **Layered, domain-aware architecture** — separated generic ingestion, profiling, pipelines, and artifacts from Olist-specific rules and a contract-only banking adapter.
-2. **Governed execution** — rule-based task recommendations, approved pipeline specs, explicit dashboard approval, and execution-boundary checks prevent silent or unapproved model runs.
-3. **Leakage-aware ML workflows** — 180-day churn snapshot panels with overlap rejection, past-only forecasting features with chronological splitting, and deduplicated text splits.
-4. **Honest evaluation** — PR-AUC baseline for imbalanced churn, lag-1 persistence baseline for forecasting, MAPE row accounting, and explicit discussion of weak or mixed results.
-5. **Showcase-ready application** — Streamlit dashboard with upload validation, tabs, metric cards, artifact discovery, 1,000-row previews, and grounded interpretations from saved outputs.
+1. **Dataset-agnostic architecture** — no required filenames, fixed schemas, domain columns, or Olist defaults in the generic workflow.
+2. **Governed data preparation** — safe automatic cleaning, separately approved destructive cleaning, preserved originals, and computed before/after reports.
+3. **Grounded intelligence** — deterministic findings and optional Groq explanations limited to sanitized computed context, with no raw rows by default.
+4. **Predefined application catalogue** — 16 ids, Python-only compatibility scores, hard gates, status labels, explicit target/feature confirmation, and approval-gated execution.
+5. **Evaluation discipline** — baselines, time-based forecasting validation, documented limitations, and no claims without actual test execution.
 
 ## Architecture explanation
 
-MarketMind uses four main layers:
+The implemented architecture is layered:
 
-- **Core/data:** CSV loading, structural validation, generic cleaning, profiling, registries, recommendation rules, approved pipeline execution, and artifact helpers.
-- **Domains:** Olist adapters own detection rules, cleaning semantics, feature definitions, task recommendations, and task execution. Banking is documented and disabled for execution.
-- **Models/GenAI:** approved algorithms train on domain-built features, save metrics and predictions, and interpretations are generated only from those files.
-- **Dashboard:** Streamlit handles upload, profile display, executable task recommendations, approval, run controls, metric cards, previews, and artifact discovery.
+- **Core and data:** configuration, orchestration, registries, artifacts, exports, CSV/XLSX ingestion, validation, schema/roles, quality, cleaning, and SQLite storage.
+- **Analysis:** EDA, numeric/categorical summaries, Pearson correlations, IQR outliers, early/late trends, Plotly figures, and deterministic findings.
+- **Applications:** declarative contracts, 16-spec catalogue, deterministic scikit-learn-free scoring, and approval-gated scikit-learn execution.
+- **GenAI:** Pydantic schemas, context sanitization, strict prompts, grounding checks, deterministic fallback, and an opt-in Groq client.
+- **Dashboard:** Streamlit upload, three product tabs, assistant tab, approval controls, result display, and local downloads.
 
-Full batch execution starts in `src/core/application.py`. Single-task dashboard execution passes through `src/dashboard/workflow.py` into `src/domains/ecommerce/tasks.py`. This keeps business logic out of the UI.
+Olist and banking code remain isolated under `src/domains/` and are not required by default. The legacy `src/models/` helpers are not used by the generic executor.
 
 ## Major technical decisions
 
-### Why layered adapters?
+### Why dataset-agnostic?
 
-Generic data code must work across domains. Keeping Olist column names and business rules in `src/domains/ecommerce/` allows a banking adapter to exist without contaminating shared profiling or cleaning modules.
+The previous Olist-deep MVP coupled the workflow to one dataset. The revised platform separates generic ingestion and analysis from any domain schema so the same workflow can accept structurally different real datasets once supplied and approved.
 
-### Why explicit approval?
+### Why explicit approvals?
 
-The project requirement forbids AutoML-style silent execution. The pipeline runner rejects unapproved specs, and `run_task()` requires `approved=True`, so execution is gated at both workflow and domain layers.
+Cleaning and application execution affect results in different ways. Separating their approvals prevents silent row/column removal, silent imputation, and model training merely because a dataset was uploaded.
 
-### Why time-based validation?
+### Why deterministic compatibility scoring?
 
-Churn and forecasting are temporal problems. Random splits could leak future behavior into training. Churn uses 180-day-spaced snapshots with an overlap guard; forecasting uses a chronological date-boundary split.
+Feasibility must be reproducible and reviewable. Python rules inspect roles, types, completeness, labels, cardinality, and time coverage. Groq cannot provide scores, gates, or feasibility decisions.
 
 ### Why deterministic GenAI fallback?
 
-No external provider or API key was approved. The interpreter builds prompts from saved artifact paths and metrics and returns a deterministic summary when no provider is injected, avoiding invented results.
+The platform must work without external services. Groq may only explain computed artifacts; fallback keeps the application useful when configuration, approval, validation, or grounding fails.
 
-## Model evaluation explanations
+## Explanation topics for interviews
 
-### Segmentation
+### How execution is gated
 
-KMeans was used on standardized RFM features because it is an approved unsupervised algorithm suitable for behavioral grouping. Silhouette `0.7192` indicates structural separation, but there is no ground truth, so clusters are campaign hypotheses rather than validated segments.
+1. Upload is validated and registered with a preserved original frame.
+2. Quality assessment and safe cleaning run automatically.
+3. Destructive cleaning requires explicit action-name approval.
+4. Target, feature, datetime, and text roles are confirmed by the user where required.
+5. Compatibility and hard gates are computed by Python.
+6. Application execution requires compatibility `ready`/`limited`; non-automatic apps need application approval and model-based apps need separate training approval.
+7. Results are written to local artifacts before interpretation and export.
 
-### Churn
+### How Groq is constrained
 
-Churn is inactivity-based: no valid purchase in the 180-day prediction window. The positive rate is `0.9871`, so PR-AUC `0.9897` is only `0.0026` above baseline, and ROC-AUC `0.5809` is weak. The always-positive baseline gets F1 `0.9935`. Practical use is limited to a conservative high-confidence shortlist.
+- No agents, tools, function calling, dynamic code, or dataset execution.
+- No compatibility scores, metrics, targets, features, or feasibility decisions.
+- `sanitize_context()` removes known raw-row keys before prompt construction.
+- Structured JSON is parsed and validated with Pydantic schemas.
+- Unsupported numeric/column claims trigger deterministic fallback.
+- Live calls require explicit opt-in, configuration, and model approval; none have been run.
 
-### Forecasting
+### How results are evaluated
 
-Ridge improved MAE from `6288.12` to `5471.07` and RMSE from `8064.85` to `6757.47` versus lag-1 persistence, but MAPE worsened from `24.82%` to `46.92%`. The lowest revenue quartile had Ridge MAPE `141.04%`. This is a strong example of why one metric is not enough.
+- Classification/churn: accuracy, weighted precision/recall/F1; binary PR-AUC and majority-class baseline where applicable.
+- Regression: MAE, RMSE, R2, and mean-baseline MAE.
+- Forecasting: confirmed datetime/target, chronological aggregation and split, MAE/RMSE/MAPE, and last-value baseline.
+- Segmentation/anomaly: cluster or anomaly summaries with explicit exploratory limitations.
+- Text: confirmed labels for supervised tasks; theme discovery explicitly exploratory.
 
-### Sentiment
+## Limitations to state clearly
 
-TF-IDF plus logistic regression reached F1 `0.9063` against a positive-rate baseline of `0.6144`. The label is rating-derived, not independently annotated sentiment. Exact normalized duplicates were removed, but near-duplicates and temporal drift remain limitations.
+- The platform is implemented, but no owner-supplied or explicitly approved real datasets were supplied for integration validation.
+- Unit tests cover mechanics using small synthetic DataFrames; they do not validate model performance.
+- No dataset-agnostic model performance has been measured or claimed in this document.
+- Historical Olist results belong to the superseded optional example and are preserved only in `docs/VALIDATION_RESULTS.md`.
+- No external service is active by default; Groq requires explicit configuration and model approval.
+- Grounding is a conservative heuristic and can reject valid prose.
+- The dashboard asks for an approved model during live opt-in, but the client enforces equality only when an approved model is passed.
 
-## Likely interview questions
+## 30-second summary
 
-### Architecture and engineering
-
-1. **How is MarketMind structured?**
-
-   Generic core/data layers, domain adapters, models, GenAI, dashboard, and tests. Domain-specific rules stay in adapters.
-
-2. **How do you prevent unapproved execution?**
-
-   `PipelineSpec.approved` gates generic pipelines, and `run_task()` requires `approved=True`. The dashboard checkbox passes approval into the domain layer.
-
-3. **How are artifacts organized?**
-
-   Each task writes metrics and predictions under `artifacts/<task>/`; interpretations are saved in the same directory and generated from those artifacts.
-
-4. **Why is the dashboard preview limited?**
-
-   Full tables can contain tens of thousands of rows. The dashboard shows 1,000 rows and points to full artifacts, which keeps the UI responsive.
-
-5. **How do you keep the app local and safe?**
-
-   Datasets, artifacts, caches, and `.env` are Git-ignored. No external service is contacted by default.
-
-### ML evaluation
-
-6. **Why is churn PR-AUC high but the model weak?**
-
-   The positive rate is 98.71%. PR-AUC `0.9897` is only slightly above the no-skill baseline `0.9871`; ROC-AUC `0.5809` and accuracy `0.6324` show weak discrimination.
-
-7. **What baseline did you use for forecasting?**
-
-   Lag-1 persistence. Ridge wins on MAE/RMSE but loses on MAPE, especially for low-revenue days.
-
-8. **How did you avoid forecasting leakage?**
-
-   Lag/rolling features use earlier values, and the split is chronological with no shuffling.
-
-9. **How did you avoid churn leakage?**
-
-   Features use only the observation window, labels use the following prediction window, snapshots are 180 days apart, and overlapping train label windows are rejected.
-
-10. **Is sentiment truly sentiment analysis?**
-
-   It is rating-derived positive-review classification. It is not independently validated sentiment annotation.
-
-### Limitations and trade-offs
-
-11. **What is the biggest churn limitation?**
-
-    96.96% of valid customers made one purchase, so inactivity churn is pervasive and hard to model meaningfully. Competitor purchases are also unobservable.
-
-12. **Why not use XGBoost or transformers?**
-
-    They were not needed for the approved demonstrable scope. The project emphasizes meaningful, explainable use of approved algorithms over forcing technology.
-
-13. **What would you improve next?**
-
-    Calibrated churn baselines, better low-revenue forecasting treatment, temporal sentiment validation, and optional provider integration only after explicit approval.
-
-14. **How would you explain the project in 30 seconds?**
-
-    MarketMind is a governed local analytics platform that turns Olist CSVs into profiles, recommendations, four evaluated ML workflows, and artifact-grounded interpretations through a Streamlit dashboard, with careful attention to baselines and leakage.
-
-15. **What result are you proudest of?**
-
-    The honest evaluation layer: discovering that a high churn PR-AUC was a prevalence artifact and documenting it instead of presenting it as success.
+MarketMind is a local, dataset-agnostic data intelligence platform that turns one CSV or XLSX dataset into validated profiles, quality reports, safe cleaning, deterministic findings, approval-gated predefined analyses, and optional grounded Groq explanations. It is implemented and unit-tested, but real-dataset integration validation and live Groq use remain pending owner-supplied data and explicit approval.

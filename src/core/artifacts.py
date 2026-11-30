@@ -4,7 +4,9 @@ from typing import Any
 
 import pandas as pd
 
-ARTIFACT_ROOT = Path("artifacts")
+from src.config import ARTIFACTS_DIR
+
+ARTIFACT_ROOT = ARTIFACTS_DIR
 
 
 def artifact_path(

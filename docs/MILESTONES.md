@@ -1,50 +1,153 @@
 # MarketMind Milestone Plan
 
-This document expands the milestone list in `AGENTS.md`. Sequential progress through approved milestones is pre-authorized; major checkpoints govern reporting and Git pushes.
+> **Status:** Milestones 1–14 and Olist isolation (15) are implemented in the current codebase. Milestone 16 is pending because no owner-supplied or explicitly approved real datasets were provided. Milestone 17 documentation/checkpoint work is in progress. Unit tests use small synthetic DataFrames only for isolated mechanics and are not evidence of real-dataset model performance.
 
-Current checkpoint: Portfolio readiness documentation and Streamlit presentation polish; awaiting next explicit Git checkpoint.
-Last pushed checkpoint: Real Olist validation and dashboard responsiveness (`665bba9`).
+Sequential progress through approved milestones is pre-authorized. Major checkpoints still require the owner-defined stop/report/propose/wait workflow before Git operations.
 
-## Milestones
+## Status summary
 
-| # | Milestone | Objective and expected inputs | Deliverables / files | Testing strategy | Acceptance criteria |
-|---:|---|---|---|---|---|
-| 1 | Project initialization and GitHub setup | Establish the public repository and local Git checkout. Inputs: approved repository URL. | Cloned repository, committed `AGENTS.md`. | Verify Git remote and commit history. | Repository connected to `origin/main`; constitution committed at checkpoint. |
-| 2 | Constitution revision and multi-domain planning | Update the controlling document for domain-aware scope. Inputs: approved multi-domain direction and milestone plan. | Revised `AGENTS.md`, `docs/MILESTONES.md`, `docs/DOMAIN_ADAPTERS.md` skeleton. | Review document contents against approved decisions. | Owner approves revision; changes committed at a Git checkpoint. |
-| 3 | Generic ingestion, profiling, validation, and SQLite storage | Build domain-independent data intake and storage. Inputs: CSV files with headers. | `src/data/loader.py`, `src/data/validator.py`, `src/data/cleaner.py`, `src/data/storage.py`, `src/core/profiling.py`, `tests/test_data_*.py`. | pytest for loaders, validators, profiler, and SQLite writes. | CSV ingestion works; profile reports dtypes, missingness, cardinality, and date ranges; SQLite storage works; no domain column names in generic modules. |
-| 4 | Domain adapter interface and rule-based task recommender | Define adapter contracts and rule-based task matching. Inputs: generic profile from Milestone 3. | `src/domains/base.py`, `src/core/registry.py`, `src/core/recommender.py`, `src/core/pipeline.py`, tests. | pytest for recommender rules and pipeline execution with a fixture profile. | Recommender maps profile patterns to tasks; only approved pipeline specs execute; no AutoML, agents, or orchestration framework is introduced. |
-| 5 | E-commerce adapter and Olist dataset acquisition | Bind the generic core to Olist. Inputs: approved official Olist GitHub source. | `src/domains/ecommerce/adapter.py`, 8 approved CSVs in `data/raw/olist/`. | Adapter detection tests against recorded headers; verify 8 non-empty files. | Exact 8 approved files present; geolocation excluded; data ignored by Git; adapter recognizes Olist schema. |
-| 6 | Exploratory Data Analysis and reusable reports | Produce generic EDA outputs. Inputs: validated datasets and SQLite tables. | `src/analysis/eda.py`, `src/analysis/reports.py`, tests. | pytest for summary generation and figure metadata. | Numeric, categorical, time, and text summaries produce Plotly outputs; no domain logic in generic EDA. |
-| 7 | Data cleaning and preprocessing | Make cleaning reproducible and explicit. Inputs: EDA findings and raw tables. | Updates to `src/data/cleaner.py`, cleaning tests. | pytest for missing values, duplicates, invalid dates, and status handling. | Cleaning decisions are documented; outputs are reproducible; tests pass. |
-| 8 | Feature engineering | Build shared and domain-specific features without leakage. Inputs: cleaned tables. | `src/features/` shared builders, `src/domains/ecommerce/features.py`, tests. | pytest for feature values, date windows, and leakage boundaries. | Shared and domain features are separated; leakage windows explicit; tests verify feature outputs. |
-| 9 | Customer segmentation | Group customers using behavioral features. Inputs: engineered customer features. | `src/models/segmentation.py`, segmentation report artifacts, tests. | pytest for feature preparation, model fitting, and cluster summaries. | RFM/KMeans workflow tested; cluster profiles generated; algorithm choice and limitations documented. |
-| 10 | Customer churn prediction | Predict inactivity-based churn. Inputs: customer order history and 180-day windows. | `src/models/churn.py`, churn report artifacts, tests. | pytest for window construction, label rules, and time-based split. | `customer_unique_id` used; 180-day windows unchanged; canceled/unavailable excluded; time-based split; ROC-AUC and PR-AUC reported. |
-| 11 | Sales forecasting | Forecast time-aggregated sales. Inputs: order dates and revenue. | `src/models/forecasting.py`, forecast report artifacts, tests. | pytest for chronological split and metric computation. | Time-based validation only; lag-based features; MAE, RMSE, and MAPE compared with a baseline; no random split. |
-| 12 | Customer review NLP/sentiment analysis | Extract signal from review text. Inputs: `olist_order_reviews_dataset.csv` and ratings. | `src/models/nlp.py`, NLP report artifacts, tests. | pytest for text cleaning, vectorizer output, and model metrics. | Preprocessing documented; TF-IDF plus classical classifier; metrics reported; no transformers unless separately approved. |
-| 13 | Banking domain adapter documentation and execution boundary | Define banking contracts without executing banking ML. Inputs: domain requirements and no fake data. | Completed `docs/DOMAIN_ADAPTERS.md` banking section, `src/domains/banking/adapter.py` contract. | Review against schema, task, feature, metric, and privacy requirements. | Schema requirements, recommendations, features, privacy rules, and boundaries documented; no banking ML executed. |
-| 14 | GenAI grounded interpretation | Summarize actual pipeline results safely. Inputs: approved artifacts, metrics, and reports. | `src/genai/prompts.py`, `src/genai/interpreter.py`, tests. | pytest for artifact-only prompt construction and fallback behavior. | Prompts built only from artifacts/metrics; deterministic fallback exists; no invented results or secret exposure. |
-| 15 | Interactive dashboard | Expose the workflow through Streamlit. Inputs: completed core, adapters, and artifacts. | `src/dashboard/app.py`, page modules, tests. | pytest or Streamlit app smoke checks. | Upload → profile → recommend → approve → run → results works; artifacts displayed safely. |
-| 16 | Integration and testing | Verify the full application as one system. Inputs: all implemented modules. | Integration tests and fixes. | Full pytest suite, import checks, data-flow checks, error-handling checks. | End-to-end flow passes; no datasets committed; failures reported honestly. |
-| 17 | Final documentation | Make the project understandable and reproducible. Inputs: completed implementation and reports. | Final `README.md`, architecture, execution flow, development log, milestone, and adapter documents. | Document review against implementation. | All maintained documents are accurate and complete. |
+| Milestone | Status |
+|---|---|
+| 1 — Constitution and roadmap revision | **Implemented** — `AGENTS.md` and documentation baseline revised. |
+| 2 — Generic CSV/XLSX ingestion and dataset registry | **Implemented** — `src/data/ingestion.py`, `src/data/dataset_registry.py`. |
+| 3 — Schema validation, type inference, and semantic role inference | **Implemented** — `src/data/validator.py`, `schema.py`, `roles.py`. |
+| 4 — Data quality assessment and safe cleaning | **Implemented** — `src/data/quality.py`, `cleaning.py`. |
+| 5 — Approved destructive cleaning and before/after reports | **Implemented** — approval-gated actions in `cleaning.py`, `DatasetManager.clean()`. |
+| 6 — Automatic EDA, visualizations, trends, outliers, relationships, deterministic findings | **Implemented** — `src/analysis/dataset_eda.py`, `visualizations.py`. |
+| 7 — Application contracts, registry, deterministic compatibility scoring, hard gates | **Implemented** — `src/applications/contracts.py`, `catalogue.py`, `compatibility.py`. |
+| 8 — Groq foundation with structured schemas, mocked tests, fallback, no live calls | **Implemented** — `src/genai/schemas.py`, `client.py`, `prompts.py`, `validation.py`, `fallback.py`. |
+| 9 — Conversational intent, recommendations, grounded explanations | **Implemented** — `src/genai/service.py`, `GenAIService.ask()`. |
+| 10 — Generic application executor with separate ML approval | **Implemented** — `src/applications/executor.py`. |
+| 11 — Catalogue wave 1 | **Implemented** — 14 non-text application ids in the catalogue and executor. |
+| 12 — Catalogue wave 2 | **Implemented** — 3 text application ids in the catalogue and executor. |
+| 13 — Dataset-agnostic Streamlit dashboard | **Implemented** — `src/dashboard/app.py` with three product tabs plus assistant tab. |
+| 14 — CSV, HTML, and JSON exports | **Implemented** — `src/core/exports.py` and dashboard download buttons. |
+| 15 — Olist isolation | **Implemented** — legacy logic remains under `src/domains/`; generic path has no Olist dependency. |
+| 16 — Integration testing with structurally different real datasets | **Pending** — no owner-approved real datasets supplied. |
+| 17 — Final documentation and checkpoint | **In progress** — docs are being aligned with current code; Git checkpoint awaits owner confirmation. |
 
-## Dataset acquisition timing
+## Detailed milestones
 
-- Olist dataset acquisition occurs in Milestone 5 only.
-- Banking ML execution remains deferred until a real anonymized dataset is supplied and approved.
-- No fake or synthetic datasets will be generated for model execution.
-- Raw and processed datasets remain local-only and Git-ignored.
+### 1. Constitution and roadmap revision — Implemented
 
-## Completion status
+- **Objective:** Replace the Olist-deep + banking-ready MVP scope with the dataset-agnostic MarketMind platform and establish documentation.
+- **Outputs:** Revised `AGENTS.md`, `README.md`, architecture, execution flow, milestones, application catalogue, Groq policy, cleaning policy, dataset policy, development log, historical validation banner, demo guide, and portfolio narrative.
+- **Acceptance:** Documentation reflects approved scope, stack, architecture, milestones, and boundaries.
 
-Milestones 1–17 were committed at `2e3b31b`, audit remediation at `0ae60bd`, and real-data validation plus dashboard responsiveness at `665bba9`. Portfolio-readiness documentation and presentation polish are local and await the next explicit Git checkpoint.
+### 2. Generic CSV/XLSX ingestion and dataset registry — Implemented
 
-Full pytest result after portfolio-readiness presentation helpers: `133 passed, 1 warning`. The warning comes from the external `anyio` pytest plugin.
+- **Objective:** Accept one CSV or XLSX dataset at a time without domain-specific assumptions.
+- **Implementation evidence:** `src/data/ingestion.py::load_table()` reads paths and upload-like objects; `src/data/dataset_registry.py` preserves `original_frame` and tracks one current record; `DatasetManager.ingest()` wires validation and registration.
+- **Tests:** `tests/test_data_ingestion.py`, `tests/test_core_orchestration.py`.
+- **Acceptance:** No required filenames or schemas; XLSX uses `openpyxl`; data remains local.
 
-Actual validated Olist results after audit remediation:
+### 3. Schema validation, type inference, and semantic role inference — Implemented
 
-- Segmentation: KMeans, 3 clusters, silhouette `0.7192`, cluster sizes `2856 / 89102 / 3025`.
-- Churn: ROC-AUC `0.5809`, PR-AUC `0.9897`, PR-AUC baseline `0.9871`, F1 `0.7730`, accuracy `0.6324`, precision `0.9897`, recall `0.6342`. Always-positive baseline: accuracy `0.9871`, F1 `0.9935`.
-- Forecasting: model MAE `5471.07`, RMSE `6757.47`, MAPE `46.92%`; MAE/RMSE use all 145 test rows, MAPE uses 141 nonzero rows. Lag-1 persistence MAE `6288.12`, RMSE `8064.85`, MAPE `24.82%`. The model improves absolute error but loses on MAPE.
-- Review sentiment: F1 `0.9063`, precision `0.9412`, recall `0.8740`, ROC-AUC `0.9470`, PR-AUC `0.9618`, positive-rate baseline `0.6144`; 5,952 duplicate reviews removed before splitting.
+- **Objective:** Infer and expose schema, types, semantic roles, and candidates.
+- **Implementation evidence:** `src/data/validator.py`, `src/data/schema.py`, `src/data/roles.py`, and `DatasetManager.confirm_roles()`.
+- **Tests:** `tests/test_data_schema_roles.py`, `tests/test_data_validator.py`, `tests/test_core_orchestration.py`.
+- **Acceptance:** Candidate targets are not silently selected; roles feed EDA and compatibility scoring.
 
-Historical pre-audit results remain superseded because churn validation windows overlapped, PR-AUC lacked a prevalence baseline, average order value was computed as item-price mean, forecast MAPE omitted row accounting, and sentiment splitting could contain duplicate text.
+### 4. Data quality assessment and safe cleaning — Implemented
+
+- **Objective:** Assess quality and apply only safe predefined transformations automatically.
+- **Implementation evidence:** `src/data/quality.py::assess_quality()` and `src/data/cleaning.py::build_cleaning_plan()`, `apply_safe_cleaning()`.
+- **Tests:** `tests/test_data_quality_cleaning.py`.
+- **Acceptance:** Only safe operations run automatically; original data preserved; quality changes computed.
+
+### 5. Approved destructive cleaning and before/after reports — Implemented
+
+- **Objective:** Add explicit approval-gated destructive cleaning.
+- **Implementation evidence:** `apply_cleaning_plan(approved_actions=...)` skips non-safe actions unless named; `compare_quality()` reports before/after deltas; dashboard exposes the approval selection.
+- **Tests:** `tests/test_data_quality_cleaning.py`.
+- **Acceptance:** No destructive operation applies without explicit approval; cleaning approval is separate from application approval.
+
+### 6. Automatic EDA, visualizations, trends, outliers, relationships, deterministic findings — Implemented
+
+- **Objective:** Generate exploratory analysis and grounded findings without Groq.
+- **Implementation evidence:** `src/analysis/dataset_eda.py::run_eda()`, `build_findings()`, and `src/analysis/visualizations.py`.
+- **Tests:** `tests/test_analysis_dataset_eda.py` plus earlier EDA/report tests.
+- **Acceptance:** Findings derive from computed outputs; EDA works with Groq disabled.
+
+### 7. Application contracts, registry, deterministic compatibility scoring, hard gates — Implemented
+
+- **Objective:** Define the predefined catalogue and rule-based feasibility engine.
+- **Implementation evidence:** 16 specs in `src/applications/catalogue.py`; Pydantic contracts in `contracts.py`; Python-only scoring in `compatibility.py`.
+- **Tests:** `tests/test_applications_contracts.py`, `tests/test_applications_compatibility.py`.
+- **Acceptance:** Scores are feasibility indicators; hard gates override scores; no Groq-sourced scores.
+
+### 8. Groq foundation with structured schemas, mocked tests, deterministic fallback, no live calls — Implemented
+
+- **Objective:** Prepare optional Groq support without external calls or charges.
+- **Implementation evidence:** `src/genai/schemas.py`, `client.py`, `prompts.py`, `validation.py`, `fallback.py`. `GroqClient.complete_json()` requires `allow_live=True` and usable configuration.
+- **Tests:** `tests/test_genai_client.py`, `test_genai_schemas.py`, `test_genai_fallback.py`, `test_genai_validation.py`.
+- **Acceptance:** Live calls disabled by default; app works without Groq; no agents/tools/function calling.
+
+### 9. Conversational intent, recommendations, and grounded explanations — Implemented
+
+- **Objective:** Allow grounded conversational exploration of computed artifacts.
+- **Implementation evidence:** `src/genai/service.py::GenAIService.ask()` with schema validation and grounding fallback.
+- **Tests:** `tests/test_genai_service.py`, `tests/test_genai_validation.py`.
+- **Acceptance:** Groq does not select targets, compute metrics, decide feasibility, or execute applications.
+
+### 10. Generic application executor with separate ML approval — Implemented
+
+- **Objective:** Execute only explicitly approved catalogue applications.
+- **Implementation evidence:** `src/applications/executor.py::execute_application()` checks compatibility and all approval flags before training.
+- **Tests:** `tests/test_applications_executor.py`.
+- **Acceptance:** No automatic training on upload/cleaning; unsupported applications cannot execute.
+
+### 11. Catalogue wave 1: core analysis and tabular/ML applications — Implemented
+
+- **Objective:** Implement data quality, statistical summaries, correlation, univariate/bivariate EDA, trends, outliers, classification, regression, segmentation, anomaly detection, forecasting, and churn analysis.
+- **Implementation evidence:** 14 non-text ids in `src/applications/catalogue.py` with implementations in `executor.py`. Forecasting uses chronological split only; classification/churn report binary metrics where applicable.
+- **Tests:** `tests/test_applications_compatibility.py`, `test_applications_contracts.py`, `test_applications_executor.py`, `test_applications_forecasting.py`.
+- **Acceptance:** Supervised targets/features confirmed; time-based forecasting; baselines and limitations reported. No real-dataset performance claim is made.
+
+### 12. Catalogue wave 2: text applications — Implemented
+
+- **Objective:** Add sentiment analysis, text classification, and text theme discovery.
+- **Implementation evidence:** Text ids use TF-IDF with logistic regression or KMeans in `executor.py`; theme discovery messages are explicitly exploratory.
+- **Tests:** `tests/test_applications_text.py`.
+- **Acceptance:** Labels require confirmation; theme discovery is labeled exploratory; no unapproved NLP stack additions.
+
+### 13. Dataset-agnostic Streamlit dashboard with three product sections — Implemented
+
+- **Objective:** Expose the platform through `1. Data & Quality`, `2. Explore & Understand`, and `3. Applications & Results`, plus a `Grounded Assistant` tab.
+- **Implementation evidence:** `src/dashboard/app.py` calls `DatasetManager`, `rank_applications`, `execute_application`, and `GenAIService.ask()`.
+- **Tests:** Core flows are covered through orchestration/application tests; no separate real-dataset UI validation has been performed.
+- **Acceptance:** No domain-specific UI; approval boundaries visible and enforced in code.
+
+### 14. CSV, HTML, and JSON exports — Implemented
+
+- **Objective:** Export results and approved artifacts in CSV, HTML, and JSON formats.
+- **Implementation evidence:** `src/core/exports.py`; dashboard download buttons for EDA JSON, numeric summary CSV, application result JSON, session context JSON, and HTML report.
+- **Tests:** `tests/test_core_exports.py`, `tests/test_core_artifacts.py`.
+- **Acceptance:** Exports contain computed/approved outputs; no PDF generation.
+
+### 15. Olist isolation for regression testing and demonstration — Implemented
+
+- **Objective:** Keep legacy Olist logic optional and isolated from the default dataset-agnostic path.
+- **Implementation evidence:** Olist/ecommerce and banking code remains under `src/domains/`; generic ingestion, analysis, applications, and dashboard do not import those modules.
+- **Tests:** Legacy domain tests remain in `tests/test_ecommerce_*.py` and `tests/test_banking_adapter.py`.
+- **Acceptance:** Default workflow requires no Olist filenames, columns, metrics, or tasks; historical results remain historical only.
+
+### 16. Integration testing with structurally different real datasets — Pending
+
+- **Objective:** Validate the platform on multiple owner-supplied or owner-approved real datasets with and without target labels.
+- **Status:** **Not implemented as validation.** No owner-supplied or explicitly approved real datasets were provided. No integration result is claimed.
+- **Inputs required:** Approved real datasets from `docs/TEST_DATASETS.md`.
+- **Acceptance:** No downloads without approval; no synthetic data for model execution or integration validation; failures reported honestly.
+
+### 17. Final documentation and checkpoint — In progress
+
+- **Objective:** Make the completed platform understandable, reproducible, and accurately documented, then report a major checkpoint.
+- **Current work:** Docs are being aligned with actual modules, functions, 16 application ids, cleaning actions, Groq behavior, approval gates, and test status.
+- **Acceptance:** All maintained docs match actual behavior; no unvalidated performance claims; Git operations wait for explicit owner confirmation.
+
+## Dataset timing
+
+- No dataset is assumed available.
+- No external datasets were downloaded without explicit owner approval.
+- Small synthetic DataFrames are allowed only for isolated unit tests of pure mechanics and must not be used to claim model performance.
+- Integration validation requires multiple structurally different real datasets with and without target labels and is still pending.

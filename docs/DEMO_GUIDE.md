@@ -1,23 +1,16 @@
 # MarketMind Demo Guide
 
-This guide walks through a real demonstration using the approved Olist dataset. Run all commands from the repository root.
+> **Status:** This guide describes the implemented app flow in `src/dashboard/app.py`. A real-dataset demo awaits owner-supplied or explicitly approved data; no current demo result, model metric, or live Groq output is claimed.
 
-## Preparation
+Use **one CSV or XLSX dataset at a time**. Olist may be shown only as an optional historical example after the generic flow is understood.
 
-1. Confirm the eight approved CSV files are in `data/raw/olist/`:
+## 1. Preparation
 
-```text
-olist_customers_dataset.csv
-olist_orders_dataset.csv
-olist_order_items_dataset.csv
-olist_order_payments_dataset.csv
-olist_order_reviews_dataset.csv
-olist_products_dataset.csv
-olist_sellers_dataset.csv
-product_category_name_translation.csv
-```
+Before a demo:
 
-2. Install dependencies and verify tests:
+1. Obtain owner-supplied or explicitly approved real data. Do not download datasets silently.
+2. Record the dataset class and target status in `docs/TEST_DATASETS.md`.
+3. Install dependencies and run the test suite from the repository root:
 
 ```powershell
 python -m venv .venv
@@ -26,150 +19,111 @@ pip install -r requirements.txt
 python -m pytest -q
 ```
 
-Expected result: `133 passed, 1 warning`.
+Do not quote a test result unless it was actually produced in the current environment. Reported implementation-checkpoint results are in `docs/DEVELOPMENT_LOG.md`.
 
-## 1. Launch MarketMind
+## 2. Launch
 
 ```powershell
 streamlit run src/dashboard/app.py
 ```
 
-The dashboard opens with a sidebar for data intake and four tabs: Overview, Tasks, Results, and Artifacts.
+The app opens with a sidebar file uploader and four tabs:
 
-## 2. Upload the Olist dataset
+- `1. Data & Quality`
+- `2. Explore & Understand`
+- `3. Applications & Results`
+- `Grounded Assistant`
 
-In the sidebar, upload all eight CSV files with their exact filenames.
+The first three are the approved product sections; the fourth is the optional assistant surface.
 
-Point out:
+## 3. Upload and data health
 
-- Upload is limited to eight CSV files and 50 MB per file.
-- Duplicate filenames, malformed CSVs, and structurally invalid tables are rejected.
-- The sidebar shows the number of validated tables and executable tasks.
+Demonstrate:
 
-## 3. Inspect the dataset profile
+1. Upload one approved `.csv` or `.xlsx` file in the sidebar. A new upload clears the previous session state.
+2. Observe sidebar metrics for rows, columns, and quality score.
+3. In `1. Data & Quality`, review:
+   - rows before/after safe cleaning, missing cells, and duplicate rows;
+   - schema and inferred roles tables;
+   - applied/skipped cleaning actions and computed quality comparison;
+   - destructive actions waiting for approval;
+   - supervised target, feature, datetime, and text selectors;
+   - working dataset preview.
+4. If destructive actions are present, select specific actions and click **Apply approved destructive cleaning**. Without approval, those actions remain skipped.
+5. Click **Confirm roles** to store target/feature/datetime/text choices. Inferred candidates are not final until this step.
 
-Open the **Overview** tab.
+Say explicitly:
 
-Show:
+- No domain-specific filename or schema was required.
+- The original frame is preserved in the registry.
+- Cleaning approval did not approve any model execution.
 
-- Tables loaded: `8`.
-- Executable tasks: typically `4` for a complete Olist upload.
-- Union profile JSON in the expander.
+## 4. Exploration and findings
 
-Explain that this is a union profile across uploaded tables and does not preserve column-level table provenance.
+Demonstrate:
 
-## 4. Review recommended tasks
+1. Click **Run automatic analysis** in `2. Explore & Understand`.
+2. Show numeric and categorical summary tables, correlations, deterministic findings, and up to eight Plotly figures.
+3. Explain that findings are computed by `run_eda()` from profile/quality/EDA values, not by Groq.
+4. Use **Export EDA JSON** and **Export numeric summary CSV** to show computed downloads.
 
-Open the **Tasks** tab.
+Say explicitly:
 
-Show the executable candidates:
+- Correlation is association, not causation.
+- IQR outlier values are for review; they are not removed without separate cleaning approval.
+- Trend summaries are computed from datetime-like pairs; forecasting still requires confirmed roles and gates.
 
-- Churn — confidence 95%, time-based validation.
-- Review Sentiment — confidence 90%, random split with deduplication.
-- Segmentation — confidence 85%, unsupervised.
-- Forecasting — confidence 80%, time-based validation.
+## 5. Applications and results
 
-Point out that recommendations use union columns, while execution still requires the approved Olist table filenames.
+Demonstrate:
 
-## 5. Approve and execute workflows
+1. In `3. Applications & Results`, review the ranked 16-application catalogue.
+2. Point to status labels `ready`, `limited`, `needs_information`, and `unsupported`, plus reasons, missing items, and confirmation needs.
+3. State that Python computed the scores; Groq did not.
+4. Select an application and inspect required approval boxes:
+   - **Approve running this application** for non-automatic applications;
+   - **Approve model training for this application** for model-based applications;
+   - **Confirm the selected target column** and **Confirm the selected feature columns** where required.
+5. Confirm roles in section 3 before running supervised or forecasting applications.
+6. Click **Run selected application**. Blocked results show which gate failed; successful results show metrics/artifacts.
+7. Use **Export execution JSON** to download the result.
 
-In the sidebar:
+Say explicitly:
 
-1. Tick the approval checkbox.
-2. Optionally run **Run approved preparation pipeline** to show generic profile, EDA, and cleaning counts.
-3. Select a task from the task selectbox.
-4. Click **Run selected task**.
+- No model trained on upload or safe cleaning.
+- Unsupported applications are blocked by hard gates and cannot be run by increasing a score manually.
+- Forecasting uses a chronological split only.
 
-Explain that approval is enforced again in the domain execution layer, so unapproved execution is blocked even if UI state is bypassed.
+## 6. Grounded assistant
 
-## 6. Explore the four result views
+Default mode is deterministic fallback. To demonstrate fallback:
 
-### Segmentation
+1. Ask a question about the computed profile, findings, or applications.
+2. Show the response mode, sources, and warnings.
 
-Select **Segmentation** and run.
+Live Groq mode requires owner-configured `GROQ_API_KEY`, `GROQ_MODEL`, `GROQ_ENABLED`, and explicit authorization of the selected model. The tab offers **Allow a live Groq call for the next question** and an **Approved Groq model** field. No live call has been made in this project; do not present live output as available or validated.
 
-Show:
+## 7. Exports
 
-- Silhouette card: `0.7192`.
-- Cluster sizes: `2,856 / 89,102 / 3,025`.
-- Cluster summary preview.
+The implemented download buttons are:
 
-Say: the large cluster is mostly one-order low-value customers; the small clusters are repeat and high-value hypotheses, not validated business labels.
+- EDA JSON (`eda_results.json`)
+- Numeric summary CSV (`numeric_summary.csv`)
+- Application result JSON (`application_result.json`)
+- Session context JSON (`session_context.json`)
+- HTML report (`marketmind_report.html`)
 
-### Churn
+Programmatic helpers are in `src/core/exports.py`; files are written under local `artifacts/`.
 
-Select **Churn** and run.
+## 8. Optional Olist historical demo
 
-Show:
+Olist may be shown only as an optional legacy example:
 
-- ROC-AUC `0.5809`, PR-AUC `0.9897`, F1 `0.7730`.
-- Grounded interpretation.
-- Saved artifact paths.
+- Use it to show that legacy domain logic is isolated under `src/domains/`.
+- Show that the default workflow does not require it.
+- Refer to `docs/VALIDATION_RESULTS.md` as historical only.
+- Do not present Olist metrics as validation of the dataset-agnostic platform.
 
-Say: the positive rate baseline is `0.9871`, so the high PR-AUC is mostly prevalence. The model is conservative and not suitable for broad retention targeting. Do not quote the historical `0.9900` as a meaningful result.
+## 9. Current demo limitation
 
-### Forecasting
-
-Select **Forecasting** and run.
-
-Show:
-
-- Model MAE `5471.07`, RMSE `6757.47`, MAPE `46.92%`.
-- Lag-1 baseline MAE `6288.12`, RMSE `8064.85`, MAPE `24.82%`.
-
-Say: Ridge improves absolute error but loses on relative error, especially on low-revenue days. The split is chronological with a one-day horizon.
-
-### Review Sentiment
-
-Select **Review Sentiment** and run.
-
-Show:
-
-- F1 `0.9063`, ROC-AUC `0.9470`, PR-AUC `0.9618`.
-- Positive-rate baseline `0.6144`.
-
-Say: labels are rating-derived positive-review labels, not independently validated sentiment. Exact duplicate reviews were removed before splitting.
-
-## 7. View reports and GenAI interpretations
-
-Open the **Artifacts** tab.
-
-Show:
-
-- `*/metrics.json`
-- `*/interpretation.json`
-
-Explain:
-
-- Full predictions and cluster summaries remain under `artifacts/<task>/`.
-- Dashboard result tables are capped at 1,000 rows to remain responsive.
-- Interpretations are generated only from saved artifacts; no external LLM provider is configured.
-
-## 8. Full workflow command demo
-
-For a scripted demonstration outside the UI:
-
-```powershell
-python -c "from src.core.application import run_full_workflow; run_full_workflow()"
-```
-
-Expected artifact directories:
-
-```text
-artifacts/eda/
-artifacts/segmentation/
-artifacts/churn/
-artifacts/forecasting/
-artifacts/review_sentiment/
-```
-
-## Troubleshooting
-
-| Symptom | Explanation |
-|---|---|
-| No executable tasks | Uploaded columns do not match an approved task contract. |
-| Missing required tables at execution | Filenames do not match approved Olist stems. |
-| Upload rejected | Too many files, duplicate name, parse error, or structural validation failure. |
-| Results tab empty | Run an approved task first. |
-| Artifact display warning | Saved JSON artifact is missing or unreadable. |
-| Large preview caption | Result table exceeded the 1,000-row preview cap; full output is in artifacts. |
+A complete real-dataset demonstration is pending owner-supplied or explicitly approved data. Until then, demonstrate only the mechanics with a dataset the owner provides or approves, and report actual observations without fabricated metrics or performance claims.

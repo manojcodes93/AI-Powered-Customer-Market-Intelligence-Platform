@@ -1,5 +1,7 @@
 # MarketMind Development Log
 
+> **Historical-only notice:** Entries dated 2026-11-28 and 2026-11-29 describe the superseded Olist-deep + banking-ready MVP. They are preserved for history and do not describe the current dataset-agnostic MarketMind platform except where explicitly updated in the 2026-11-30 entry below. Historical completion claims, metrics, and Olist adapter results must not be read as validation of the revised scope.
+
 ## 2026-11-28
 
 ### Governance
@@ -70,7 +72,7 @@ Feature-column constants for the dashboard were added to `src/domains/ecommerce/
 
 ### Milestone 16 completed
 
-Integration was added in `src/core/application.py`. `run_full_workflow()` loads the eight approved Olist CSV files, cleans them through domain rules, profiles the cleaned tables, computes recommendations, runs EDA, trains all four approved models, saves local artifacts, and generates grounded interpretations from saved metrics.
+Integration was added for the historical Olist scope. It now lives in `src/domains/ecommerce/legacy_application.py`. `run_full_workflow()` loads the eight approved Olist CSV files, cleans them through domain rules, profiles the cleaned tables, computes recommendations, runs EDA, trains all four approved models, saves local artifacts, and generates grounded interpretations from saved metrics.
 
 The full suite at that time reported `121 passed, 1 warning`. The warning comes from the external `anyio` pytest plugin and is not caused by MarketMind code.
 
@@ -158,3 +160,77 @@ New documentation: `docs/VALIDATION_RESULTS.md`, `docs/DEMO_GUIDE.md`, and `docs
 ### Verification status
 
 Final pytest result after portfolio-readiness presentation helpers is `133 passed, 1 warning`. The warning remains external to MarketMind code. A real-data subset Streamlit `AppTest` run completed upload, approval, preparation, and all four tasks without exceptions after the final UI helper changes. Milestones 1–17, audit remediation, real-data validation, and the dashboard preview cap are included in pushed checkpoint `665bba9`. Portfolio-readiness documentation and presentation polish are local and await the next explicit Git checkpoint.
+
+## 2026-11-30 — Owner-approved pivot to dataset-agnostic MarketMind
+
+### Scope decision
+
+The owner approved a major scope change: the Olist-deep + banking-ready MVP is replaced by the **MarketMind Dataset-Agnostic Data Intelligence Platform**. The approved platform accepts one CSV or XLSX dataset at a time, does not require fixed filenames or domain schemas, keeps Olist only as an optional historical example, and executes only predefined analytical or ML applications after explicit user approval.
+
+This entry supersedes the earlier Olist-focused completion claims for the purpose of describing current scope. The earlier log is retained as historical evidence of prior work; its metrics, adapter status, and milestone numbering do not describe the revised platform.
+
+### Documentation migration completed
+
+The controlling `AGENTS.md` was revised before implementation. Target-state documentation was written or rewritten for:
+
+- `README.md`: dataset-agnostic overview, approved stack, setup, three product sections, current implementation-in-progress status, Olist historical status, and Groq boundaries.
+- `docs/ARCHITECTURE.md`: approved layered architecture, directory structure, Mermaid diagram, ownership rules, and Olist isolation.
+- `docs/EXECUTION_FLOW.md`: upload → validation → schema/roles → quality → safe cleaning → approved destructive cleaning → EDA/findings → compatibility → approval → execution → results/exports, with approval-boundary diagrams.
+- `docs/MILESTONES.md`: 17 approved milestones with objectives, inputs, outputs, files, tests, and acceptance criteria. Only Milestone 1 is marked complete.
+- `docs/APPLICATION_CATALOGUE.md`: application contracts, catalogue waves, compatibility rules, status labels, and deferred extensions.
+- `docs/GROQ_INTEGRATION.md`: approved structured-JSON boundary, environment variables, default context, validation, fallback, mocking, and no-live-call gate.
+- `docs/CLEANING_POLICY.md`: safe versus destructive operations, original preservation, approvals, and before/after reports.
+- `docs/TEST_DATASETS.md`: real-dataset policy, required dataset classes, and pending owner supply/approval status.
+- `docs/DOMAIN_ADAPTERS.md`: legacy/optional Olist and banking adapters, explicitly outside the default workflow.
+- `docs/VALIDATION_RESULTS.md`: historical-only banner added while preserving prior content.
+- `docs/DEMO_GUIDE.md`: planned generic demo flow using an approved real dataset.
+- `docs/PORTFOLIO.md`: target-state resume/project narrative without unvalidated performance claims.
+
+### Migration plan
+
+Implementation proceeds sequentially through the 17 revised milestones:
+
+1. Complete the documentation baseline (Milestone 1).
+2. Build generic CSV/XLSX ingestion and dataset registry.
+3. Add schema, type, and semantic role inference.
+4. Add quality assessment and safe cleaning.
+5. Add separately approved destructive cleaning and before/after reports.
+6. Add automatic EDA, visualizations, trends, outliers, relationships, and deterministic findings.
+7. Add application contracts, registry, deterministic scoring, and hard gates.
+8–9. Add Groq foundation and grounded conversational behavior using mocked tests and deterministic fallback.
+10–12. Add approval-gated execution and catalogue waves 1 and 2.
+13–14. Add the three-section dashboard and CSV/HTML/JSON exports.
+15–17. Isolate Olist, validate on multiple approved real datasets, and finalize documentation at a checkpoint.
+
+### Status and verification
+
+This documentation entry records a scope and planning change only. It does not claim revised-scope implementation completion, test results, or model performance. No live Groq call was made or authorized; raw rows are not sent to Groq by default; no new dataset was downloaded; and no Git commit or push was performed as part of this documentation update.
+
+### Governance reminder
+
+Routine implementation within the approved scope is authorized. New datasets, external services, model choices, API keys, architecture changes, or scope changes require owner input. Commits and pushes remain checkpoint-based and require explicit confirmation.
+
+### Implementation status (2026-11-30)
+
+The dataset-agnostic implementation was advanced through milestones 1–14 and Olist isolation (15). Implemented modules:
+
+- Configuration and orchestration: `src/config.py`, `src/core/config.py`, `src/core/orchestration.py`, `src/core/artifacts.py`, `src/core/exports.py`.
+- Data layer: `src/data/ingestion.py`, `dataset_registry.py`, `validator.py`, `schema.py`, `roles.py`, `quality.py`, `cleaning.py`, `storage.py`.
+- Analysis: `src/analysis/dataset_eda.py`, `src/analysis/visualizations.py`.
+- Applications: `src/applications/contracts.py`, `catalogue.py`, `compatibility.py`, `executor.py` with 16 application ids and approval-gated execution.
+- GenAI: `src/genai/schemas.py`, `client.py`, `prompts.py`, `validation.py`, `fallback.py`, `service.py`; the legacy `interpreter.py` remains from the prior scope.
+- Dashboard: `src/dashboard/app.py` with `1. Data & Quality`, `2. Explore & Understand`, `3. Applications & Results`, and `Grounded Assistant` tabs.
+- Isolation: generic workflows do not import Olist or banking code; legacy implementations remain under `src/domains/`.
+- Tests added or updated for ingestion, schema/roles, quality/cleaning, orchestration, EDA, exports, applications, compatibility, executor, forecasting, text apps, and GenAI behavior.
+
+Test status reported during implementation work: `python -m pytest -q` produced **214 passed** before the persistence test was added. After adding `tests/test_core_orchestration.py::test_manager_persists_dataset_to_sqlite`, **215 tests are expected**. The persistence test uses `tmp_path` and monkeypatches `DATABASE_PATH`; it does not use a real dataset. No performance metric is inferred from these counts.
+
+Known limitations:
+
+- No owner-supplied or explicitly approved real datasets were provided, so milestone 16 integration validation is pending and no dataset-agnostic model performance is claimed.
+- No live Groq call was made or authorized; default assistant output is deterministic fallback.
+- `validate_grounding()` is a conservative token/number heuristic: it can reject valid prose and cannot prove every textual claim.
+- The current generic executor uses scikit-learn directly; legacy `src/models/` helpers are not part of that path.
+- Cleaning reports record actual changes after execution; they do not include a pre-approval quality-impact estimate or approval id.
+- The dashboard asks for an approved model for live Groq use, but `GroqClient` only enforces model equality when an `approved_model` is supplied; a blank input passes `None`.
+- No Git commit or push was performed as part of this implementation/documentation update.

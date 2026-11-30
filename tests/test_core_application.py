@@ -2,7 +2,7 @@ from datetime import timedelta
 
 import pandas as pd
 
-from src.core.application import run_workflow_from_frames
+from src.domains.ecommerce.legacy_application import run_workflow_from_frames
 
 
 def integration_frames():
